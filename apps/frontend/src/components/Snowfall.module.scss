@@ -1,0 +1,30 @@
+.snow {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+
+  i {
+    position: absolute;
+    top: -8px;
+    left: var(--x);
+    width: var(--size);
+    height: var(--size);
+    border-radius: 50%;
+    background: #f9e9c2;
+    opacity: var(--opacity);
+    animation: fall var(--duration) var(--delay) linear infinite;
+  }
+}
+
+@keyframes fall {
+  to {
+    transform: translate(32px, calc(100dvh + 16px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .snow i {
+    animation-play-state: paused;
+  }
+}

@@ -1,0 +1,81 @@
+name: friedlwichteln
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: friedlwichteln
+      POSTGRES_USER: friedlwichteln
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    networks: [database]
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'pg_isready -h 127.0.0.1 -U friedlwichteln -d friedlwichteln',
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    image: ${BACKEND_IMAGE:-friedlwichteln-backend:local}
+    build:
+      context: .
+      target: backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
+    networks: [edge, database]
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3001/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  gateway:
+    image: ${GATEWAY_IMAGE:-friedlwichteln-gateway:local}
+    build:
+      context: .
+      target: gateway
+    restart: unless-stopped
+    networks: [edge]
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: 0
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '--spider', 'http://127.0.0.1:2016/healthz']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+networks:
+  edge:
+  database:
+    internal: true
+
+volumes:
+  db-data:
+  caddy-data:
+  caddy-config:

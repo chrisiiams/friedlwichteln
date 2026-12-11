@@ -1,0 +1,24 @@
+:root {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  color: #f9f1df;
+  background: #071d17;
+  font-synthesis: none;
+  color-scheme: dark;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  min-width: 280px;
+}
+button {
+  font: inherit;
+}
+:focus-visible {
+  outline: 2px solid #f6d990;
+  outline-offset: 5px;
+}

@@ -1,0 +1,84 @@
+name: friedlwichteln-dev
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: friedlwichteln
+      POSTGRES_USER: friedlwichteln
+      POSTGRES_PASSWORD: local-development-only
+    ports:
+      - '127.0.0.1:5432:5432'
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'pg_isready -h 127.0.0.1 -U friedlwichteln -d friedlwichteln',
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      target: dev
+    command: npm run dev:backend
+    environment:
+      NODE_ENV: development
+      HOST: 0.0.0.0
+      PORT: 3001
+      DATABASE_URL: postgresql://friedlwichteln:local-development-only@db:5432/friedlwichteln
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3001/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  frontend:
+    build:
+      context: .
+      target: dev
+    command:
+      [
+        'npm',
+        'run',
+        'dev',
+        '-w',
+        '@friedlwichteln/frontend',
+        '--',
+        '--host',
+        '0.0.0.0',
+      ]
+    environment:
+      API_PROXY_TARGET: http://backend:3001
+    ports:
+      - '127.0.0.1:5173:5173'
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:5173/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  db-data:

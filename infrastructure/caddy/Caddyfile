@@ -1,0 +1,20 @@
+friedlwichteln.duckdns.org {
+	encode zstd gzip
+
+	@api path /api /api/*
+	handle @api {
+		reverse_proxy backend:3001
+	}
+
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+http://127.0.0.1:2016 {
+	bind 127.0.0.1
+	@health path /healthz
+	respond @health "ok" 200
+}

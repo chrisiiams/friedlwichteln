@@ -1,0 +1,37 @@
+FROM node:24-bookworm-slim AS node-base
+WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates openssl \
+    && rm -rf /var/lib/apt/lists/* \
+    && chown node:node /app
+USER node
+
+FROM node-base AS dependencies
+COPY --chown=node:node package.json package-lock.json ./
+COPY --chown=node:node apps/backend/package.json apps/backend/
+COPY --chown=node:node apps/frontend/package.json apps/frontend/
+COPY --chown=node:node packages/shared/package.json packages/shared/
+RUN npm ci
+
+FROM dependencies AS dev
+COPY --chown=node:node . .
+RUN npm run build -w @friedlwichteln/shared
+
+FROM dev AS build
+RUN npm run build
+
+FROM node-base AS backend
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=3001
+COPY --chown=node:node package.json package-lock.json ./
+COPY --chown=node:node apps/backend/package.json apps/backend/
+COPY --chown=node:node apps/frontend/package.json apps/frontend/
+COPY --chown=node:node packages/shared/package.json packages/shared/
+RUN npm ci --omit=dev
+COPY --chown=node:node --from=build /app/apps/backend/dist apps/backend/dist
+COPY --chown=node:node --from=build /app/packages/shared/dist packages/shared/dist
+CMD ["node", "apps/backend/dist/server.js"]
+
+FROM caddy:2-alpine AS gateway
+RUN addgroup -S app && adduser -S -G app app && chown -R app:app /data /config
+COPY --from=build /app/apps/frontend/dist /srv
+COPY infrastructure/caddy/Caddyfile /etc/caddy/Caddyfile
+USER app

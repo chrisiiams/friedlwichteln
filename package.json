@@ -1,0 +1,40 @@
+{
+  "name": "friedlwichteln",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^22.13.0 || ^24.0.0"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run build -w @friedlwichteln/shared && concurrently -k -n shared,backend,frontend \"npm run dev -w @friedlwichteln/shared\" \"npm run dev:backend\" \"npm run dev:frontend\"",
+    "dev:frontend": "npm run dev -w @friedlwichteln/frontend",
+    "dev:backend": "npm run dev -w @friedlwichteln/backend",
+    "build": "npm run build -w @friedlwichteln/shared && npm run build -w @friedlwichteln/backend && npm run build -w @friedlwichteln/frontend",
+    "lint": "eslint .",
+    "typecheck": "npm run build -w @friedlwichteln/shared && npm run typecheck --workspaces && tsc -p tsconfig.tools.json",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "npm run build -w @friedlwichteln/shared && vitest run",
+    "test:e2e": "playwright test",
+    "db:validate": "prisma validate --schema apps/backend/prisma/schema.prisma",
+    "db:generate": "prisma generate --schema apps/backend/prisma/schema.prisma"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.0",
+    "@playwright/test": "^1.56.1",
+    "@types/node": "^24.10.0",
+    "concurrently": "^9.2.1",
+    "eslint": "^10.0.0",
+    "eslint-plugin-react-hooks": "^7.0.0",
+    "prettier": "^3.6.2",
+    "prisma": "6.19.3",
+    "tsx": "^4.20.6",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.46.0",
+    "vitest": "^3.2.6"
+  }
+}

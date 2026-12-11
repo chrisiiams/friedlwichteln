@@ -1,0 +1,37 @@
+name: CI
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    env:
+      DATABASE_URL: postgresql://ci@localhost:5432/ci
+      POSTGRES_PASSWORD: ci-config-only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run db:validate
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - run: npm run build
+      - run: docker compose -f compose.dev.yaml config --quiet
+      - run: docker compose -f compose.prod.yaml config --quiet
+      - run: docker compose -f compose.prod.yaml build
+      - run: docker run --rm friedlwichteln-gateway:local caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+      - run: docker compose -f compose.dev.yaml up --build --wait --wait-timeout 120
+      - run: curl --fail http://127.0.0.1:5173/api/health
+      - if: always()
+        run: docker compose -f compose.dev.yaml down
