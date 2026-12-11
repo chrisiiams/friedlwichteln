@@ -87,6 +87,7 @@ function detectFormat(buffer: Buffer) {
 export const photoContentType = recipientPhotoContentType
 
 export function createPhotoStore(directory: string) {
+  let activeDecodes = 0
   function photoPath(key: string) {
     if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(key))
       throw new Error('Invalid stored photograph key')
@@ -95,7 +96,14 @@ export function createPhotoStore(directory: string) {
 
   return {
     async write(upload: Buffer) {
+      if (activeDecodes >= 2)
+        throw new ApiError(
+          503,
+          'PHOTO_PROCESSING_BUSY',
+          'Photograph processing is busy. Please retry.',
+        )
       let encoded: Buffer
+      activeDecodes++
       try {
         const format = detectFormat(upload)
         const image = sharp(upload, {
@@ -124,6 +132,8 @@ export function createPhotoStore(directory: string) {
           .toBuffer()
       } catch {
         throw invalidPhoto()
+      } finally {
+        activeDecodes--
       }
       await mkdir(directory, { recursive: true, mode: 0o700 })
       const key = randomUUID()

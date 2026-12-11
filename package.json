@@ -9,6 +9,11 @@
     "apps/*",
     "packages/*"
   ],
+  "overrides": {
+    "@prisma/config@6.19.3": {
+      "effect": "3.22.6"
+    }
+  },
   "scripts": {
     "dev": "npm run db:generate && npm run build -w @friedlwichteln/shared && concurrently -k -n shared,backend,frontend \"npm run dev -w @friedlwichteln/shared\" \"npm run dev:backend\" \"npm run dev:frontend\"",
     "dev:frontend": "npm run dev -w @friedlwichteln/frontend",

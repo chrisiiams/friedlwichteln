@@ -534,3 +534,37 @@ it('validates, replaces and deletes private photos and serves only the revealed 
     401,
   )
 })
+
+it('keeps disk and database in sync when replacing and deleting concurrently', async () => {
+  const { event, first, second } = await pair()
+  const { cookie } = await login()
+  const headers = { origin, cookie }
+  const target = `/api/admin/events/${event.id}/participants/${second.participant.id}/photo`
+  const fixture = await sharp({
+    create: { width: 64, height: 48, channels: 3, background: '#2c6579' },
+  })
+    .png()
+    .toBuffer()
+  expect((await photoUpload(target, fixture, headers)).statusCode).toBe(204)
+  await events.revealAssignment(first.token)
+
+  const [replacement, deletion, read] = await Promise.all([
+    photoUpload(target, fixture, headers),
+    app.inject({ method: 'DELETE', url: target, headers }),
+    participant('recipient-photo', first.token),
+  ])
+  expect(replacement.statusCode).toBe(204)
+  expect(deletion.statusCode).toBe(204)
+  expect([200, 404]).toContain(read.statusCode)
+
+  const row = await db.participant.findUniqueOrThrow({
+    where: { id: second.participant.id },
+    select: { photoKey: true },
+  })
+  expect(await readdir(photoDirectory)).toEqual(
+    row.photoKey ? [row.photoKey + '.webp'] : [],
+  )
+  expect((await participant('recipient-photo', first.token)).statusCode).toBe(
+    row.photoKey ? 200 : 404,
+  )
+})

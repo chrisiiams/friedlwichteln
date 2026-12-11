@@ -29,6 +29,8 @@ Back up PostgreSQL before updates that add migrations. Preserve the PostgreSQL a
 
 Compose mounts the private `participant-photos` volume at `/app/participant-photos`. For a host-run backend, set `PHOTO_STORAGE_DIR` to an application-owned directory outside the web root. The default `participant-photos` directory is relative to the backend working directory. Keep write access limited to the backend user.
 
+The image prepares the photo directory for the non-root Node user with mode 0700. After restoring a volume, verify the mount is writable by that user and retains private directory and file permissions. Run Prisma migrations from a maintenance environment with the CLI installed. The serving image contains the generated Prisma Client.
+
 Back up PostgreSQL and the photo directory as a matched pair, with photo writes paused during the snapshot. Restore both before starting the backend. Uncertain database commits and failed file cleanup can leave an unreferenced file. During a maintenance window, compare stored UUID filenames with the database references before removing such files. Do not remove files while uploads are active.
 
 For browser verification against real PostgreSQL, apply migrations to an isolated `friedlwichteln_test` database, set `TEST_DATABASE_URL`, then run `npm run test:e2e`. The real workflow creates disposable fixtures and captures six browser screenshots in `test-results/wic-005-006`. Modern browsers are required for native dialogs and AbortSignal helpers. If browser audio is unavailable or playback is blocked, the participant flow continues silently.

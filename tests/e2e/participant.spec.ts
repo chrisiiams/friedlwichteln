@@ -214,3 +214,103 @@ test('skipping the boot never skips authentication and unsupported audio stays o
     .tap()
   await expect(page.getByRole('heading', { name: title })).toBeVisible()
 })
+
+test('switching invitations aborts a pending protected photograph request', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.addInitScript(() => {
+    const original = window.fetch
+    const observed = { requested: 0, aborted: 0, urls: 0 }
+    Object.assign(window, { observed })
+    window.fetch = (input, init) => {
+      if (String(input).endsWith('/recipient-photo')) {
+        observed.requested++
+        init?.signal?.addEventListener('abort', () => observed.aborted++, {
+          once: true,
+        })
+      }
+      return original(input, init)
+    }
+    const create = URL.createObjectURL
+    URL.createObjectURL = (blob) => {
+      observed.urls++
+      return create(blob)
+    }
+  })
+  let respond!: () => void
+  const gate = new Promise<void>((resolve) => {
+    respond = resolve
+  })
+  await page.route('**/api/participant/**', async (route) => {
+    const name =
+      route.request().headers().authorization === `Bearer ${alice}`
+        ? 'Alex'
+        : 'Robin'
+    const path = new URL(route.request().url()).pathname.split('/').at(-1)
+    if (path === 'me')
+      return route.fulfill({
+        json: {
+          participantName: name,
+          eventName: 'Testevent',
+          eventStatus: 'DRAWN',
+          hasRevealed: false,
+        },
+      })
+    if (path === 'reveal')
+      return route.fulfill({
+        json: {
+          recipientName: 'Old recipient',
+          firstRevealedAt: '2026-12-11T12:00:00Z',
+        },
+      })
+    if (path === 'recipient-photo') {
+      await gate
+      return route
+        .fulfill({ status: 200, contentType: 'image/webp', body: 'late photo' })
+        .catch(() => undefined)
+    }
+    return route.fulfill({ json: { total: 2, revealed: 1 } })
+  })
+  const observed = () =>
+    page.evaluate(
+      () =>
+        (
+          window as unknown as {
+            observed: { requested: number; aborted: number; urls: number }
+          }
+        ).observed,
+    )
+  try {
+    await page.goto('/#token=' + alice)
+    await page.getByRole('button', { name: trigger }).click()
+    await page
+      .getByRole('main')
+      .getByRole('button', { name: 'Wichteln.exe' })
+      .tap()
+    await page.getByRole('button', { name: 'Geschenk öffnen' }).click()
+    await expect(
+      page.getByRole('dialog').getByText('Old recipient'),
+    ).toBeVisible()
+    await expect
+      .poll(async () => {
+        const { requested, aborted, urls } = await observed()
+        return { outstanding: requested - aborted, urls }
+      })
+      .toEqual({ outstanding: 1, urls: 0 })
+    const { requested } = await observed()
+    await page.evaluate((token) => {
+      location.hash = 'token=' + token
+    }, robin)
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect
+      .poll(observed)
+      .toEqual({ requested, aborted: requested, urls: 0 })
+    respond()
+    await page.getByRole('button', { name: trigger }).click()
+    await expect(page.getByText('User: Robin')).toBeVisible()
+    expect(await observed()).toEqual({ requested, aborted: requested, urls: 0 })
+  } finally {
+    respond()
+  }
+})
