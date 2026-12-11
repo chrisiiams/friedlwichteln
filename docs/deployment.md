@@ -6,6 +6,8 @@ Use the npm development workflow for live editing on Windows and Linux. For a co
 
 For local Prisma validation, set `DATABASE_URL` to a PostgreSQL URL. With the development database, use `postgresql://friedlwichteln:local-development-only@127.0.0.1:5432/friedlwichteln`. Prisma reads `.env` from the workspace root, or use `$env:DATABASE_URL = '...'` in PowerShell and `export DATABASE_URL='...'` in a POSIX shell. Schema validation does not require a live database.
 
+Run `npm run db:migrate` against the intended development database to apply the initial application migration. The health endpoint does not rely on the database. Prisma migrations are an explicit operation and do not run during service startup.
+
 ## Ubuntu 24.04 production VPS
 
 Install Docker Engine and the Docker Compose plugin. Point `friedlwichteln.duckdns.org` to the VPS. Allow TCP ports 80 and 443 to reach Caddy. Allow UDP 443 if using HTTP/3. Caddy uses public DNS and the published ports for HTTPS and stores certificates and account information in its named data volume. See [Caddy automatic HTTPS](https://caddyserver.com/docs/automatic-https).

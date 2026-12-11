@@ -1,0 +1,198 @@
+import { createHash, randomBytes } from 'node:crypto'
+import { Prisma, type EventStatus, type PrismaClient } from '@prisma/client'
+import { drawAssignments } from './draw.js'
+
+type ErrorCode =
+  | 'EVENT_NOT_FOUND'
+  | 'PARTICIPANT_NOT_FOUND'
+  | 'INVALID_STATE'
+  | 'INVALID_INVITATION'
+  | 'TOO_FEW_PARTICIPANTS'
+  | 'INVALID_NAME'
+
+export class EventError extends Error {
+  constructor(readonly code: ErrorCode) {
+    super(code)
+    this.name = 'EventError'
+  }
+}
+
+const participantDetails = {
+  id: true,
+  eventId: true,
+  name: true,
+} satisfies Prisma.ParticipantSelect
+
+function nameForStorage(name: string) {
+  const trimmed = name.trim()
+  if (!trimmed) throw new EventError('INVALID_NAME')
+  return trimmed
+}
+
+function hashToken(token: string) {
+  return createHash('sha256').update(token).digest('hex')
+}
+
+function createToken() {
+  const token = randomBytes(32).toString('base64url')
+  return { token, invitationTokenHash: hashToken(token) }
+}
+
+async function lockEvent(tx: Prisma.TransactionClient, eventId: string) {
+  const [event] = await tx.$queryRaw<{ status: EventStatus }[]>`
+    SELECT "status" FROM "Event" WHERE "id" = ${eventId}::uuid FOR UPDATE
+  `
+  return event
+}
+
+export function createEventService(db: PrismaClient) {
+  function transaction<T>(
+    operation: (tx: Prisma.TransactionClient) => Promise<T>,
+  ) {
+    return db.$transaction(operation, {
+      isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+    })
+  }
+
+  function withEvent<T>(
+    eventId: string,
+    operation: (
+      tx: Prisma.TransactionClient,
+      status: EventStatus,
+    ) => Promise<T>,
+  ) {
+    return transaction(async (tx) => {
+      const event = await lockEvent(tx, eventId)
+      if (!event) throw new EventError('EVENT_NOT_FOUND')
+      return operation(tx, event.status)
+    })
+  }
+
+  return {
+    createEvent(name: string) {
+      return db.event.create({ data: { name: nameForStorage(name) } })
+    },
+
+    addParticipant(eventId: string, name: string) {
+      return withEvent(eventId, async (tx, status) => {
+        if (status !== 'DRAFT') throw new EventError('INVALID_STATE')
+        const { token, invitationTokenHash } = createToken()
+        const participant = await tx.participant.create({
+          data: { eventId, name: nameForStorage(name), invitationTokenHash },
+          select: participantDetails,
+        })
+        return { participant, token }
+      })
+    },
+
+    removeParticipant(eventId: string, participantId: string) {
+      return withEvent(eventId, async (tx, status) => {
+        if (status !== 'DRAFT') throw new EventError('INVALID_STATE')
+        const result = await tx.participant.deleteMany({
+          where: { eventId, id: participantId },
+        })
+        if (!result.count) throw new EventError('PARTICIPANT_NOT_FOUND')
+      })
+    },
+
+    rotateInvitationToken(eventId: string, participantId: string) {
+      return withEvent(eventId, async (tx, status) => {
+        if (status === 'CLOSED') throw new EventError('INVALID_STATE')
+        const { token, invitationTokenHash } = createToken()
+        const result = await tx.participant.updateMany({
+          where: { eventId, id: participantId },
+          data: { invitationTokenHash },
+        })
+        if (!result.count) throw new EventError('PARTICIPANT_NOT_FOUND')
+        return { token }
+      })
+    },
+
+    drawEvent(eventId: string) {
+      return withEvent(eventId, async (tx, status) => {
+        if (status !== 'DRAFT') throw new EventError('INVALID_STATE')
+        const participants = await tx.participant.findMany({
+          where: { eventId },
+          select: { id: true },
+        })
+        if (participants.length < 2)
+          throw new EventError('TOO_FEW_PARTICIPANTS')
+        const assignments = drawAssignments(participants.map(({ id }) => id))
+        await tx.assignment.createMany({
+          data: assignments.map((assignment) => ({ eventId, ...assignment })),
+        })
+        return tx.event.update({
+          where: { id: eventId },
+          data: { status: 'DRAWN' },
+        })
+      })
+    },
+
+    async revealAssignment(token: string) {
+      if (!/^[\w-]{43}$/.test(token)) throw new EventError('INVALID_INVITATION')
+      const invitationTokenHash = hashToken(token)
+      return transaction(async (tx) => {
+        const invitation = await tx.participant.findUnique({
+          where: { invitationTokenHash },
+          select: { eventId: true },
+        })
+        if (!invitation) throw new EventError('INVALID_INVITATION')
+
+        const event = await lockEvent(tx, invitation.eventId)
+        const participant = await tx.participant.findUnique({
+          where: { invitationTokenHash },
+          select: { id: true, eventId: true, firstRevealedAt: true },
+        })
+        if (
+          !participant ||
+          participant.eventId !== invitation.eventId ||
+          !event ||
+          event.status === 'CLOSED'
+        ) {
+          throw new EventError('INVALID_INVITATION')
+        }
+        if (event.status !== 'DRAWN') throw new EventError('INVALID_STATE')
+
+        const assignment = await tx.assignment.findUniqueOrThrow({
+          where: {
+            eventId_giverId: {
+              eventId: participant.eventId,
+              giverId: participant.id,
+            },
+          },
+          select: { recipient: { select: { name: true } } },
+        })
+        const firstRevealedAt = participant.firstRevealedAt ?? new Date()
+        if (!participant.firstRevealedAt) {
+          await tx.participant.update({
+            where: { id: participant.id },
+            data: { firstRevealedAt },
+            select: { id: true },
+          })
+        }
+
+        return { recipientName: assignment.recipient.name, firstRevealedAt }
+      })
+    },
+
+    getRevealProgress(eventId: string) {
+      return withEvent(eventId, async (tx) => {
+        const total = await tx.participant.count({ where: { eventId } })
+        const revealed = await tx.participant.count({
+          where: { eventId, firstRevealedAt: { not: null } },
+        })
+        return { total, revealed }
+      })
+    },
+
+    closeEvent(eventId: string) {
+      return withEvent(eventId, (tx, status) => {
+        if (status !== 'DRAWN') throw new EventError('INVALID_STATE')
+        return tx.event.update({
+          where: { id: eventId },
+          data: { status: 'CLOSED' },
+        })
+      })
+    },
+  }
+}

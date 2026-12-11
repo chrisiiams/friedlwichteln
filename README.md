@@ -1,6 +1,6 @@
 # Friedlwichteln
 
-Friedlwichteln is a private family Secret Santa project. WIC-001 migrates the existing frontend demo and adds a Fastify API, shared contracts and deployment configuration.
+Friedlwichteln is a private family Secret Santa project. The existing frontend is a synthetic demo. The backend contains internal PostgreSQL-backed event and drawing services alongside the Fastify health endpoint.
 
 ## Start developing
 
@@ -19,19 +19,23 @@ The frontend demo still includes its synthetic invitations, including `/?token=d
 
 ## Root scripts
 
-| Command                | Purpose                                                        |
-| ---------------------- | -------------------------------------------------------------- |
-| `npm run dev`          | Start Vite and Fastify with shared-package compilation         |
-| `npm run build`        | Compile shared contracts and backend, then bundle the frontend |
-| `npm run lint`         | Run ESLint                                                     |
-| `npm run format:check` | Check Prettier formatting                                      |
-| `npm run format`       | Apply Prettier formatting                                      |
-| `npm run typecheck`    | Check strict TypeScript in all workspaces                      |
-| `npm test`             | Run Vitest and Fastify injection tests                         |
-| `npm run test:e2e`     | Run the Playwright browser test                                |
-| `npm run db:validate`  | Validate the Prisma schema with a PostgreSQL `DATABASE_URL`    |
-| `npm run db:generate`  | Generate Prisma Client when models are added                   |
+| Command                    | Purpose                                                        |
+| -------------------------- | -------------------------------------------------------------- |
+| `npm run dev`              | Start Vite and Fastify with shared-package compilation         |
+| `npm run build`            | Compile shared contracts and backend, then bundle the frontend |
+| `npm run lint`             | Run ESLint                                                     |
+| `npm run format:check`     | Check Prettier formatting                                      |
+| `npm run format`           | Apply Prettier formatting                                      |
+| `npm run typecheck`        | Check strict TypeScript in all workspaces                      |
+| `npm test`                 | Run Vitest and Fastify injection tests                         |
+| `npm run test:e2e`         | Run the Playwright browser test                                |
+| `npm run db:validate`      | Validate the Prisma schema with a PostgreSQL `DATABASE_URL`    |
+| `npm run db:generate`      | Generate Prisma Client                                         |
+| `npm run db:migrate`       | Apply committed migrations to `DATABASE_URL`                   |
+| `npm run test:integration` | Run the domain suite against a dedicated PostgreSQL database   |
 
 Run `npx playwright install chromium` before the first browser test. The browser test starts its own local servers, so stop any development processes listening on ports 5173 and 3001 first.
+
+For database integration tests, create a disposable PostgreSQL database named `friedlwichteln_test`. Set both `DATABASE_URL` and `TEST_DATABASE_URL` to that database, then run `npm run db:migrate` followed by `npm run test:integration`. The suite writes synthetic fixtures and temporarily adds a constraint to verify transaction rollback. Use a dedicated test database for each concurrent run.
 
 See [architecture](docs/architecture.md), [requirements](docs/requirements.md), [deployment](docs/deployment.md) and [security](docs/security.md).

@@ -12,4 +12,10 @@ The frontend uses relative API URLs. Vite proxies `/api` to Fastify on port 3001
 
 The shared workspace emits JavaScript and declaration files consumed by the application workspaces. Root scripts compile it before starting or verifying the applications.
 
-Prisma uses the PostgreSQL provider and an environment-supplied connection URL. The schema contains the provider and client generator. The foundation has no database models or migrations. Add the first migration with the first persisted feature.
+Prisma models events, participants and assignments with UUID primary keys. Participant membership has a required event foreign key. Assignment foreign keys include the event ID on both sides so both people must belong to the same event. PostgreSQL enforces one assignment per giver and per recipient in each event. The initial migration adds a check against self-assignment.
+
+The backend event service allows membership changes in `DRAFT`, creates all assignments and transitions to `DRAWN` atomically, and closes drawn events by transitioning to `CLOSED`. Invitations can be rotated in draft or drawn events. Reveals require a drawn event. Aggregate progress remains available to trusted callers after closing.
+
+Each lifecycle-dependent service operation locks the event row in a Read Committed transaction. A draw, membership edit, token rotation, reveal or close for the same event therefore observes the prior operation's committed state. Reveals look up the token again after locking, then save the first reveal timestamp once and return the same recipient and timestamp on repeat requests.
+
+The draw algorithm uses Fisher–Yates with Node's cryptographic `randomInt` and rejects any shuffle with a fixed point. Each shuffle is uniform, so conditioning on acceptance is uniform across all derangements, including those with several cycles. The algorithm takes participant IDs and can be tested with a supplied random-index source. See [Node.js crypto](https://nodejs.org/api/crypto.html#cryptorandomintmin-max-callback) and [PostgreSQL transaction isolation](https://www.postgresql.org/docs/17/transaction-iso.html#XACT-READ-COMMITTED).

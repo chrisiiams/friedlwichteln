@@ -6,5 +6,14 @@
 - Provide development and production Compose definitions, PostgreSQL persistence, container checks, validated backend configuration and an environment template.
 - Use Caddy for public HTTPS on the production VPS. Keep backend and database ports unpublished.
 - Verify reproducible installs, code quality, tests and production builds in CI.
-- Preserve the existing synthetic demo as a migration artifact. Implement actual participant management, invitations, drawing and final UI in later work.
+- Preserve the existing synthetic demo as a migration artifact.
 - Prepare container image targets for GHCR. Image publishing and remote deployment are separate work.
+
+## WIC-002 and WIC-003 requirements
+
+- Add an initial PostgreSQL migration with event membership and assignment constraints.
+- Provide backend services for event and participant management, invitation creation and rotation, drawing, revealing, progress and closure.
+- Draw uniformly from derangements using cryptographic randomness and commit the draw as one transaction.
+- Store invitation token hashes and preserve the first reveal timestamp on repeated access.
+- Verify draw invariants with unit tests and lifecycle, concurrency, rollback and relational constraints with an isolated PostgreSQL integration suite.
+- Public domain routes, administrator authentication, the final frontend and deployment remain future work.
