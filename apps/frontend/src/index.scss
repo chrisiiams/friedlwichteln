@@ -1,24 +1,22 @@
 :root {
-  font-family: 'Segoe UI', system-ui, sans-serif;
-  color: #f9f1df;
-  background: #071d17;
+  font-family: 'MS Sans Serif', Tahoma, Arial, sans-serif;
+  color: #000;
+  background: #000;
   font-synthesis: none;
-  color-scheme: dark;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
 }
-
 * {
   box-sizing: border-box;
 }
 body {
   margin: 0;
-  min-width: 280px;
+  min-width: 0;
 }
 button {
   font: inherit;
+  -webkit-tap-highlight-color: transparent;
 }
 :focus-visible {
-  outline: 2px solid #f6d990;
-  outline-offset: 5px;
+  outline: 2px dotted currentColor;
+  outline-offset: -4px;
 }

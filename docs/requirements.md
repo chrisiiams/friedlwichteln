@@ -6,7 +6,6 @@
 - Provide development and production Compose definitions, PostgreSQL persistence, container checks, validated backend configuration and an environment template.
 - Use Caddy for public HTTPS on the production VPS. Keep backend and database ports unpublished.
 - Verify reproducible installs, code quality, tests and production builds in CI.
-- Preserve the existing synthetic demo as a migration artifact.
 - Prepare container image targets for GHCR. Image publishing and remote deployment are separate work.
 
 ## WIC-002 and WIC-003 requirements
@@ -24,3 +23,10 @@
 - Expose event administration to one password-authenticated administrator using expiring PostgreSQL sessions, origin checks on writes and rate limits.
 - Use shared Zod contracts, reject malformed requests, and return structured errors with safe messages.
 - Limit request size, disable cross-origin sharing, and exclude credentials, token hashes and assignment mappings from management responses and logs.
+
+## WIC-005 and WIC-006 requirements
+
+- Replace the synthetic frontend with a real invitation flow, DOS startup, manually launched retro desktop application and idempotent recipient reveal.
+- Support keyboard, touch, reduced motion, narrow screens and an independently controllable locally synthesized soundtrack.
+- Offer optional private recipient photographs with administrator-only uploads, bounded decoding, metadata removal and reveal-gated reads.
+- Keep the administrator frontend and remote deployment outside this work package.

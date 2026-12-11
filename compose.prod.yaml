@@ -31,6 +31,9 @@ services:
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
       ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:-}
       APP_ORIGIN: https://friedlwichteln.duckdns.org
+      PHOTO_STORAGE_DIR: /app/participant-photos
+    volumes:
+      - participant-photos:/app/participant-photos
     networks: [edge, database]
     depends_on:
       db:
@@ -79,5 +82,6 @@ networks:
 
 volumes:
   db-data:
+  participant-photos:
   caddy-data:
   caddy-config:

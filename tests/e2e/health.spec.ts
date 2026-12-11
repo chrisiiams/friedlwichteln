@@ -9,7 +9,7 @@ test('the migrated mobile frontend reaches Fastify through Vite', async ({
   expect(response.ok()).toBe(true)
   expect(await response.json()).toEqual({ status: 'ok' })
   await expect(
-    page.getByRole('heading', { name: 'Hallo, Alex!' }),
+    page.getByRole('heading', { name: 'FRIEDL BIOS v1.95' }),
   ).toBeVisible()
   await expect(page.getByText('Server erreichbar')).toBeVisible()
 })

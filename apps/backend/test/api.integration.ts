@@ -1,4 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto'
+import { mkdtemp, readdir, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import sharp from 'sharp'
 import { PrismaClient } from '@prisma/client'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from 'vitest'
 import { createApp } from '../src/app.js'
@@ -19,12 +23,17 @@ const eventIds: string[] = []
 const sessionHashes: string[] = []
 let passwordHash: string
 let app: ReturnType<typeof createApp>
+let photoDirectory: string
 
 beforeAll(async () => {
   passwordHash = await hashPassword(password)
 })
-beforeEach(() => {
-  app = createApp({}, { db, origin, passwordHash, secureCookies: true })
+beforeEach(async () => {
+  photoDirectory = await mkdtemp(join(tmpdir(), 'friedlwichteln-test-photos-'))
+  app = createApp(
+    {},
+    { db, origin, passwordHash, secureCookies: true, photoDirectory },
+  )
 })
 afterEach(async () => {
   await app.close()
@@ -37,6 +46,7 @@ afterEach(async () => {
   })
   eventIds.length = 0
   sessionHashes.length = 0
+  await rm(photoDirectory, { recursive: true, force: true })
 })
 afterAll(() => db.$disconnect())
 
@@ -396,6 +406,131 @@ it('manages the lifecycle over HTTP and excludes mappings and sensitive Prisma f
   expect((await participant('me', rotated.json().token)).statusCode).toBe(401)
   expect((await participant('progress', robin.token)).statusCode).toBe(401)
   expect((await participant('reveal', robin.token, 'POST')).statusCode).toBe(
+    401,
+  )
+})
+function photoUpload(
+  path: string,
+  buffer: Buffer,
+  auth: { origin?: string; cookie?: string },
+) {
+  const boundary = 'fixture-photo-upload'
+  const headers = {
+    ...auth,
+    'content-type': 'multipart/form-data; boundary=' + boundary,
+  }
+  const payload = Buffer.concat([
+    Buffer.from(
+      '--' +
+        boundary +
+        '\r\nContent-Disposition: form-data; name="photo"; filename="synthetic.png"\r\nContent-Type: image/png\r\n\r\n',
+    ),
+    buffer,
+    Buffer.from('\r\n--' + boundary + '--\r\n'),
+  ])
+  return app.inject({ method: 'PUT', url: path, headers, payload })
+}
+
+it('validates, replaces and deletes private photos and serves only the revealed recipient', async () => {
+  const { event, first, second } = await pair()
+  const { first: outsider } = await pair()
+  const path = '/api/admin/events/' + event.id + '/participants/'
+  const target = path + second.participant.id + '/photo'
+  const { cookie } = await login()
+  const headers = { origin, cookie }
+  const fixture = await sharp({
+    create: { width: 1400, height: 700, channels: 3, background: '#2c6579' },
+  })
+    .withMetadata()
+    .png()
+    .toBuffer()
+  expect((await photoUpload(target, fixture, { origin })).statusCode).toBe(401)
+  expect(
+    (
+      await photoUpload(target, fixture, {
+        cookie,
+        origin: 'https://other.test',
+      })
+    ).statusCode,
+  ).toBe(403)
+  expect(
+    (
+      await photoUpload(
+        target,
+        Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'),
+        headers,
+      )
+    ).statusCode,
+  ).toBe(400)
+  expect(
+    (await photoUpload(target, fixture.subarray(0, 20), headers)).statusCode,
+  ).toBe(400)
+  expect(
+    (await photoUpload(target, Buffer.alloc(4 * 1024 * 1024 + 30), headers))
+      .statusCode,
+  ).toBe(413)
+  const excessive = await sharp({
+    create: { width: 4200, height: 4000, channels: 3, background: '#745b3d' },
+  })
+    .png()
+    .toBuffer()
+  expect((await photoUpload(target, excessive, headers)).statusCode).toBe(400)
+  expect(
+    (
+      await photoUpload(
+        path + outsider.participant.id + '/photo',
+        fixture,
+        headers,
+      )
+    ).statusCode,
+  ).toBe(404)
+  expect(await readdir(photoDirectory)).toEqual([])
+  expect((await photoUpload(target, fixture, headers)).statusCode).toBe(204)
+  const firstFiles = await readdir(photoDirectory)
+  expect(firstFiles).toHaveLength(1)
+  expect((await participant('recipient-photo', first.token)).statusCode).toBe(
+    409,
+  )
+  expect(
+    (await participant('recipient-photo', 'x'.repeat(43))).statusCode,
+  ).toBe(401)
+  expect(
+    (
+      await participant(
+        'recipient-photo?participantId=' + second.participant.id,
+        first.token,
+      )
+    ).statusCode,
+  ).toBe(400)
+  await events.revealAssignment(first.token)
+  await events.revealAssignment(second.token)
+  const image = await participant('recipient-photo', first.token)
+  expect(image.statusCode).toBe(200)
+  expect(image.headers).toMatchObject({
+    'content-type': 'image/webp',
+    'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff',
+  })
+  const metadata = await sharp(image.rawPayload).metadata()
+  expect(metadata).toMatchObject({ width: 1280, height: 640, format: 'webp' })
+  expect(metadata.exif).toBeUndefined()
+  expect(metadata.icc).toBeUndefined()
+  expect((await participant('recipient-photo', second.token)).statusCode).toBe(
+    404,
+  )
+  expect((await photoUpload(target, fixture, headers)).statusCode).toBe(204)
+  const replaced = await readdir(photoDirectory)
+  expect(replaced).toHaveLength(1)
+  expect(replaced).not.toEqual(firstFiles)
+  expect(
+    (await app.inject({ method: 'DELETE', url: target, headers })).statusCode,
+  ).toBe(204)
+  expect(await readdir(photoDirectory)).toEqual([])
+  expect((await participant('recipient-photo', first.token)).statusCode).toBe(
+    404,
+  )
+  await events.closeEvent(event.id)
+  expect((await participant('recipient-photo', first.token)).statusCode).toBe(
     401,
   )
 })

@@ -31,6 +31,14 @@ Configure `ADMIN_PASSWORD_HASH` using the [local password hash command](deployme
 
 Event objects contain `id`, `name`, `status`, `createdAt` and `updatedAt`. Endpoints without a documented body accept an empty request. Membership changes require a draft. Drawing requires a draft with at least two people, and closing requires a drawn event. Administrator event details contain no assignment mappings or token hashes.
 
+## Photographs
+
+- `PUT /api/admin/events/:id/participants/:participantId/photo` uploads or replaces a photograph. Send one multipart file field named `photo`. A successful upload returns 204.
+- `DELETE /api/admin/events/:id/participants/:participantId/photo` removes the reference and returns 204.
+- `GET /api/participant/recipient-photo` returns the authenticated participant’s revealed recipient photograph as `image/webp` with `X-Content-Type-Options: nosniff`. It accepts no recipient ID. It returns 409 before reveal and 404 when no photograph is available.
+
+Use personal participant links in the form `/#token=INVITATION_TOKEN`. JPEG, PNG and static WebP uploads are limited to 4 MiB per file plus 16 KiB of multipart overhead, 6000 pixels per side and 16 million decoded pixels. Invalid images return 400, oversized bodies return 413 and invalid event/participant pairs return 404. The regular JSON body limit remains 8 KiB.
+
 ## Errors and limits
 
 Errors have the shape `{"error":{"code":"INVALID_REQUEST","message":"Request validation failed"}}`. Expect 400 for malformed input, 401 for missing or invalid credentials, 403 for a rejected Origin, 404 for missing resources, 409 for lifecycle conflicts, 413 for bodies over 8 KiB, 415 for unsupported content types, 429 for rate limits and 500 for unexpected failures. Rate-limited responses include `Retry-After`.

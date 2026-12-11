@@ -38,6 +38,7 @@ model Participant {
   name                String
   invitationTokenHash String       @unique @db.Char(64)
   firstRevealedAt     DateTime?
+  photoKey            String?      @unique @db.Uuid
   createdAt           DateTime     @default(now())
   updatedAt           DateTime     @updatedAt
   event               Event        @relation(fields: [eventId], references: [id], onDelete: Restrict, onUpdate: Restrict)

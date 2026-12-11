@@ -18,6 +18,8 @@ export const eventParamsSchema = z.strictObject({ id: z.uuid() })
 export const participantParamsSchema = eventParamsSchema.extend({
   participantId: z.uuid(),
 })
+export const photoUploadField = 'photo'
+export const recipientPhotoContentType = 'image/webp'
 
 const status = z.enum(['DRAFT', 'DRAWN', 'CLOSED'])
 const timestamp = z.iso.datetime()

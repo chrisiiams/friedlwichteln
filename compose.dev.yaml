@@ -33,6 +33,9 @@ services:
       DATABASE_URL: postgresql://friedlwichteln:local-development-only@db:5432/friedlwichteln
       ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:-}
       APP_ORIGIN: http://127.0.0.1:5173
+      PHOTO_STORAGE_DIR: /app/participant-photos
+    volumes:
+      - participant-photos:/app/participant-photos
     depends_on:
       db:
         condition: service_healthy
@@ -84,3 +87,4 @@ services:
 
 volumes:
   db-data:
+  participant-photos:

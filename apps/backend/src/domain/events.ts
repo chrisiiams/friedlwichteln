@@ -165,6 +165,45 @@ export function createEventService(db: PrismaClient) {
       )
     },
 
+    readRecipientPhoto<T>(token: string, read: (key: string) => Promise<T>) {
+      return withInvitation(token, async (tx, participant, status) => {
+        if (status !== 'DRAWN' || !participant.firstRevealedAt)
+          throw new EventError('INVALID_STATE')
+        const assignment = await tx.assignment.findUniqueOrThrow({
+          where: {
+            eventId_giverId: {
+              eventId: participant.eventId,
+              giverId: participant.id,
+            },
+          },
+          select: { recipient: { select: { photoKey: true } } },
+        })
+        if (assignment.recipient.photoKey)
+          return read(assignment.recipient.photoKey)
+      })
+    },
+
+    setParticipantPhoto(
+      eventId: string,
+      participantId: string,
+      photoKey: string | null,
+    ) {
+      return withEvent(eventId, async (tx) => {
+        const where = { eventId_id: { eventId, id: participantId } }
+        const participant = await tx.participant.findUnique({
+          where,
+          select: { photoKey: true },
+        })
+        if (!participant) throw new EventError('PARTICIPANT_NOT_FOUND')
+        await tx.participant.update({
+          where,
+          data: { photoKey },
+          select: { id: true },
+        })
+        return participant.photoKey
+      })
+    },
+
     createEvent(name: string) {
       return db.event.create({ data: { name: nameForStorage(name) } })
     },
@@ -184,10 +223,14 @@ export function createEventService(db: PrismaClient) {
     removeParticipant(eventId: string, participantId: string) {
       return withEvent(eventId, async (tx, status) => {
         if (status !== 'DRAFT') throw new EventError('INVALID_STATE')
-        const result = await tx.participant.deleteMany({
-          where: { eventId, id: participantId },
+        const where = { eventId_id: { eventId, id: participantId } }
+        const participant = await tx.participant.findUnique({
+          where,
+          select: { photoKey: true },
         })
-        if (!result.count) throw new EventError('PARTICIPANT_NOT_FOUND')
+        if (!participant) throw new EventError('PARTICIPANT_NOT_FOUND')
+        await tx.participant.delete({ where, select: { id: true } })
+        return participant.photoKey
       })
     },
 

@@ -1,0 +1,39 @@
+$surface: #c0c0c0;
+$active: #000080;
+$desktop: #008080;
+
+@mixin raised {
+  border: 2px solid;
+  border-color: #fff #404040 #404040 #fff;
+  box-shadow:
+    inset 1px 1px #dfdfdf,
+    inset -1px -1px #808080;
+}
+
+@mixin sunken {
+  border: 1px solid;
+  border-color: #808080 #fff #fff #808080;
+  box-shadow:
+    inset 1px 1px #404040,
+    inset -1px -1px #dfdfdf;
+}
+
+@mixin button {
+  @include raised;
+  background: $surface;
+  color: #000;
+  min-height: 44px;
+  padding: 4px 11px;
+  cursor: pointer;
+  &:enabled:hover {
+    background: #d3d3d3;
+  }
+  &:active,
+  &[aria-pressed='true'] {
+    @include sunken;
+  }
+  &:disabled {
+    color: #535353;
+    cursor: default;
+  }
+}

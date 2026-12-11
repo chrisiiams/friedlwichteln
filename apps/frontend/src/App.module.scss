@@ -1,218 +1,30 @@
-.page {
+@use 'retro' as retro;
+.unavailable {
   min-height: 100dvh;
   display: grid;
-  grid-template-rows: auto 1fr auto auto;
-  background: radial-gradient(
-    ellipse at 50% 33%,
-    #1b4533 0%,
-    #0c2a21 37%,
-    #071d17 74%
-  );
-  padding: 22px 15px 20px;
-}
-
-.header,
-.footer {
-  position: relative;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 10px;
-  text-align: center;
-}
-
-.header {
-  color: #f1d290;
-  font-size: 0.76rem;
-  font-weight: 650;
-  letter-spacing: 0.19em;
-  text-transform: uppercase;
-  span:first-child {
-    font-size: 1.24rem;
-    line-height: 1;
-  }
-}
-
-.main {
-  display: grid;
   place-items: center;
-  padding: 20px 0;
-}
-
-.card {
-  position: relative;
-  width: min(100%, 495px);
-  border: 1px solid #bca36759;
-  border-radius: 24px;
-  padding: 29px clamp(17px, 5vw, 46px) 25px;
-  background: radial-gradient(
-    ellipse at 50% 42%,
-    #214936 0%,
-    #133629 48%,
-    #102d23 100%
-  );
-  box-shadow:
-    0 24px 70px #020f0a70,
-    inset 0 0 0 5px #e6ca8910;
-  text-align: center;
-
+  padding: 14px;
+  background: retro.$desktop;
+  div {
+    @include retro.raised;
+    background: retro.$surface;
+    max-width: 390px;
+    padding: 18px;
+  }
   h1 {
-    margin: 0;
-    font:
-      400 clamp(2.15rem, 7vw, 3.65rem)/1.08 Georgia,
-      serif;
-    letter-spacing: -0.038em;
-    overflow-wrap: anywhere;
+    font-size: 1.2rem;
   }
-
-  em {
-    color: #f1ce80;
-    font-weight: inherit;
-  }
-}
-
-.intro,
-.notice p {
-  margin: 12px 0 0;
-  color: #c4d2c5;
-  font-size: 0.95rem;
-  line-height: 1.55;
-}
-
-.action {
-  margin-inline: auto;
-  width: min(100%, 310px);
-}
-
-.button {
-  display: inline-flex;
-  justify-content: center;
-  align-items: center;
-  gap: 0.57rem;
-  width: 100%;
-  min-height: 51px;
-  padding: 0.7rem 1rem;
-  border: 1px solid #f0cb85;
-  border-radius: 12px;
-  background: linear-gradient(115deg, #f6d893, #dab069);
-  box-shadow:
-    0 6px 19px #050f0b5c,
-    inset 0 1px #fff3ce9c;
-  color: #2b2114;
-  font-weight: 750;
-  cursor: pointer;
-  transition:
-    filter 0.2s,
-    transform 0.2s;
-
-  &:hover:enabled {
-    filter: brightness(1.09);
-    transform: translateY(-2px);
-  }
-  &:disabled {
-    cursor: wait;
-    opacity: 0.8;
-  }
-}
-
-.secret {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.58rem;
-  margin: 14px 0 0;
-  font-size: 0.79rem;
-  color: #bcccbf;
-}
-
-.lock {
-  position: relative;
-  width: 11px;
-  height: 8px;
-  border: 1px solid #dfbf79;
-  border-radius: 2px;
-  &::before {
-    position: absolute;
-    content: '';
-    inset: -6px 1px auto;
-    height: 5px;
-    border: 1px solid #dfbf79;
-    border-radius: 5px 5px 0 0;
-  }
-}
-
-.notice {
-  padding: 42px 0;
-  h1 {
-    font-size: clamp(1.9rem, 6vw, 2.7rem);
-  }
-  button {
-    margin-top: 22px;
-  }
-}
-
-.symbol {
-  display: block;
-  margin-bottom: 18px;
-  font-size: 2rem;
-  color: #efcf83;
-}
-.error {
-  color: #ffd2be;
-  font-size: 0.88rem;
-  line-height: 1.45;
-}
-.result {
-  display: grid;
-  gap: 2px;
-  padding: 8px 14px 10px;
-  border-radius: 12px;
-  border: 1px solid #e6ca8970;
-  background: #0b241bcc;
-  span {
-    font-size: 0.8rem;
-    color: #d1dfd0;
-  }
-  strong {
-    font:
-      400 2.2rem/1.05 Georgia,
-      serif;
-    color: #f1ce80;
-    overflow-wrap: anywhere;
-  }
-}
-
-.footer {
-  color: #a9beb0;
-  font:
-    italic 1rem Georgia,
-    serif;
-}
-.footer span {
-  color: #d7b672;
-  font-style: normal;
 }
 .backendStatus {
-  margin-top: 0.5rem;
-  text-align: center;
-  color: #a9beb0;
-}
-
-@media (min-width: 600px) {
-  .page {
-    padding: 34px 24px 28px;
-  }
-  .card {
-    padding-top: 36px;
-    padding-bottom: 30px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .button {
-    transition: none;
-  }
-  .button:hover:enabled {
-    transform: none;
-  }
+  position: fixed;
+  z-index: 4;
+  top: 4px;
+  right: 7px;
+  color: #e4e4e4;
+  font:
+    0.75rem 'Courier New',
+    monospace;
+  background: #000;
+  padding: 2px 4px;
+  pointer-events: none;
 }

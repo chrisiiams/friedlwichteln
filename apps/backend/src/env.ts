@@ -15,6 +15,7 @@ const environmentSchema = z
       z.string().regex(passwordHashPattern).optional(),
     ),
     APP_ORIGIN: originSchema.optional(),
+    PHOTO_STORAGE_DIR: z.string().trim().min(1).optional(),
   })
   .superRefine((env, context) => {
     if (env.ADMIN_PASSWORD_HASH && !env.DATABASE_URL) {

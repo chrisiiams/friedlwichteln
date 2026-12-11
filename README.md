@@ -1,6 +1,6 @@
-# Friedlwichteln
+# Friedlwichteln '95
 
-Friedlwichteln is a private family Secret Santa project. The existing frontend is a synthetic demo. The backend provides a PostgreSQL-backed [participant and administrator API](docs/api.md) alongside the Fastify health endpoint.
+Friedlwichteln '95 is a private family Secret Santa application. Open a personal invitation at `/#token=INVITATION_TOKEN`, activate the DOS startup, and launch `Wichteln.exe` from the desktop after authentication. Open the present to see the assigned name and an optional private photograph. The taskbar controls sound and the application window.
 
 ## Start developing
 
@@ -11,11 +11,9 @@ npm ci
 npm run dev
 ```
 
-Open http://127.0.0.1:5173. The development footer checks `/api/health` through Vite. Verify the same route directly at http://127.0.0.1:5173/api/health. Fastify listens on port 3001. The health endpoint and the migrated frontend demo work without PostgreSQL.
+Open http://127.0.0.1:5173. The development indicator checks `/api/health` through Vite. Fastify listens on port 3001. A working invitation requires PostgreSQL, applied migrations and a token issued by the [administrator API](docs/api.md).
 
 With Docker Engine and Compose, run `docker compose -f compose.dev.yaml up --build` and open the same frontend URL. Run `docker compose -f compose.dev.yaml up -d db` instead to add only PostgreSQL to local Node development. Compose uses a disposable development database password and publishes PostgreSQL on loopback. Rebuild the development containers after source changes. The local npm workflow watches source files.
-
-The frontend demo still includes its synthetic invitations, including `/?token=demo-alex` and `/?token=ungueltig`, and stores mock progress in the browser.
 
 ## Root scripts
 

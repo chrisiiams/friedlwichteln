@@ -1,180 +1,101 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { DrawProgress } from './components/DrawProgress'
-import { Gift } from './components/Gift'
-import { Snowfall } from './components/Snowfall'
-import { wichtelnService, type Invitation } from './services/wichteln'
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react'
+import { BootScreen } from './components/BootScreen'
+import { Desktop } from './components/Desktop'
+import { RetroButton } from './components/Retro'
+import { forgetInvitation, readInvitation } from './services/invitation'
+import { participantClient, type Participant } from './services/participant'
+import { useSound } from './services/sound'
 import styles from './App.module.scss'
 
-type View =
-  | { kind: 'loading' | 'invalid' | 'error' }
-  | { kind: 'ready'; invitation: Invitation }
-
-const token =
-  new URLSearchParams(window.location.search).get('token') ?? 'demo-alex'
 const BackendStatus = import.meta.env.DEV
   ? lazy(() => import('./components/BackendStatus'))
   : null
 
-export default function App() {
-  const [view, setView] = useState<View>({ kind: 'loading' })
-  const [attempt, setAttempt] = useState(0)
-  const [drawing, setDrawing] = useState(false)
-  const [opening, setOpening] = useState(false)
-  const [drawError, setDrawError] = useState(false)
-  const drawingLock = useRef(false)
-  const result = useRef<HTMLDivElement>(null)
+function Session({ token, invalid }: ReturnType<typeof readInvitation>) {
+  const [participant, setParticipant] = useState<Participant>()
+  const [expired, setExpired] = useState(false)
+  const client = useMemo(
+    () => (token ? participantClient(token) : null),
+    [token],
+  )
+  const sound = useSound(Boolean(participant) && !expired)
 
-  useEffect(() => {
-    let active = true
-    void wichtelnService
-      .getInvitation(token)
-      .then((invitation) => {
-        if (active)
-          setView(
-            invitation ? { kind: 'ready', invitation } : { kind: 'invalid' },
-          )
-      })
-      .catch(() => {
-        if (active) setView({ kind: 'error' })
-      })
-    return () => {
-      active = false
-    }
-  }, [attempt])
+  const clear = useCallback(() => {
+    if (token) forgetInvitation(token)
+  }, [token])
+  const expire = useCallback(() => {
+    clear()
+    setExpired(true)
+  }, [clear])
 
-  const invitation = view.kind === 'ready' ? view.invitation : null
-  const recipient = invitation?.recipient
-
-  useEffect(() => {
-    if (recipient && !drawing) result.current?.focus()
-  }, [recipient, drawing])
-
-  async function draw() {
-    if (drawingLock.current || recipient) return
-    drawingLock.current = true
-    setDrawing(true)
-    setDrawError(false)
-    try {
-      const updated = await wichtelnService.draw(token)
-      if (!updated) {
-        setView({ kind: 'invalid' })
-        return
-      }
-      setOpening(true)
-      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        await new Promise<void>((resolve) => window.setTimeout(resolve, 750))
-      }
-      setView({ kind: 'ready', invitation: updated })
-    } catch {
-      setDrawError(true)
-    } finally {
-      drawingLock.current = false
-      setDrawing(false)
-      setOpening(false)
-    }
-  }
-
-  return (
-    <div className={styles.page}>
-      <Snowfall />
-      <header className={styles.header}>
-        <span aria-hidden="true">❄</span>
-        <span>Friedlwichteln</span>
-      </header>
-
-      <main className={styles.main}>
-        <section className={styles.card} aria-labelledby="page-title">
-          {invitation ? (
-            <>
-              <h1 id="page-title">
-                Hallo, <em>{invitation.participant}!</em>
-              </h1>
-              <p className={styles.intro}>
-                Dein Wichtellos wartet auf dich.
-                <br />
-                Bist du bereit für die Überraschung?
-              </p>
-              <Gift open={opening || Boolean(recipient)} />
-              <div className={styles.action}>
-                {recipient ? (
-                  <div className={styles.result} ref={result} tabIndex={-1}>
-                    <span>Du bewichtelst</span>
-                    <strong>{recipient}</strong>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    className={styles.button}
-                    onClick={() => void draw()}
-                    disabled={drawing}
-                  >
-                    <span aria-hidden="true">✦</span>{' '}
-                    {drawing ? 'Dein Los wird gezogen …' : 'Jetzt Los ziehen'}
-                  </button>
-                )}
-                <p className={styles.secret}>
-                  <span className={styles.lock} aria-hidden="true" />
-                  Psst … dein Los bleibt geheim.
-                </p>
-                {drawError && (
-                  <p className={styles.error} role="alert">
-                    Das Los konnte nicht gezogen werden. Bitte versuch es
-                    erneut.
-                  </p>
-                )}
-              </div>
-              <DrawProgress drawn={invitation.drawn} total={invitation.total} />
-            </>
-          ) : (
-            <div className={styles.notice}>
-              <span className={styles.symbol} aria-hidden="true">
-                ✦
-              </span>
-              {view.kind === 'loading' && (
-                <h1 id="page-title" role="status">
-                  Einladung wird geladen …
-                </h1>
-              )}
-              {view.kind === 'invalid' && (
-                <>
-                  <h1 id="page-title">Ungültiger Einladungslink</h1>
-                  <p>
-                    Öffne den vollständigen Link aus deiner Einladung oder frag
-                    bei der Organisation nach.
-                  </p>
-                </>
-              )}
-              {view.kind === 'error' && (
-                <>
-                  <h1 id="page-title">Einladung konnte nicht geladen werden</h1>
-                  <p role="alert">Bitte versuch es erneut.</p>
-                  <button
-                    className={styles.button}
-                    type="button"
-                    onClick={() => {
-                      setView({ kind: 'loading' })
-                      setAttempt(attempt + 1)
-                    }}
-                  >
-                    Erneut versuchen
-                  </button>
-                </>
-              )}
-            </div>
-          )}
-        </section>
+  if (expired)
+    return (
+      <main className={styles.unavailable}>
+        <div role="alert">
+          <h1>Einladung nicht verfügbar</h1>
+          <p>
+            Diese Einladung wurde ersetzt oder das Wichteln ist geschlossen.
+            Frag bei der Organisation nach.
+          </p>
+          <RetroButton onClick={() => location.reload()}>
+            Zum Startbildschirm
+          </RetroButton>
+        </div>
       </main>
-      <footer className={styles.footer}>
-        <span aria-hidden="true">✧</span> Frohes Wichteln!{' '}
-        <span aria-hidden="true">✧</span>
-      </footer>
+    )
+  if (participant && client)
+    return (
+      <Desktop
+        initial={participant}
+        client={client}
+        sound={sound}
+        onInvalid={expire}
+      />
+    )
+  return (
+    <BootScreen
+      client={client}
+      invalid={invalid}
+      activateAudio={sound.unlock}
+      onLogin={setParticipant}
+      onInvalid={clear}
+    />
+  )
+}
+
+const initialInvitation = readInvitation()
+
+export default function App() {
+  const [session, setSession] = useState({
+    invitation: initialInvitation,
+    revision: 0,
+  })
+  useEffect(() => {
+    function switchInvitation() {
+      if (!new URLSearchParams(location.hash.slice(1)).has('token')) return
+      const invitation = readInvitation()
+      setSession((current) => ({ invitation, revision: current.revision + 1 }))
+    }
+    window.addEventListener('hashchange', switchInvitation)
+    return () => window.removeEventListener('hashchange', switchInvitation)
+  }, [])
+  return (
+    <>
+      <Session key={session.revision} {...session.invitation} />
       {BackendStatus && (
-        <div className={styles.backendStatus}>
+        <aside className={styles.backendStatus}>
           <Suspense>
             <BackendStatus />
           </Suspense>
-        </div>
+        </aside>
       )}
-    </div>
+    </>
   )
 }

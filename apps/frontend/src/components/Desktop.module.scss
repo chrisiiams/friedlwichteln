@@ -1,0 +1,193 @@
+@use '../retro' as retro;
+.desktop {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  background: retro.$desktop;
+}
+.workspace {
+  position: relative;
+  min-width: 0;
+  display: grid;
+  grid-template: auto 1fr / minmax(0, 1fr);
+  padding: clamp(10px, 2.5vw, 25px);
+}
+.shortcut {
+  z-index: 1;
+  color: #fff;
+  background: transparent;
+  border: 0;
+  padding: 5px 8px;
+  min-height: 68px;
+  justify-self: start;
+  display: grid;
+  gap: 2px;
+  place-items: center;
+  cursor: pointer;
+  svg {
+    width: 49px;
+    height: 49px;
+  }
+  span {
+    padding: 3px 4px;
+    background: #006262;
+  }
+  &:hover span,
+  &:focus-visible span {
+    background: retro.$active;
+  }
+}
+.wallpaper {
+  pointer-events: none;
+  position: absolute;
+  display: grid;
+  place-items: center;
+  gap: 12px;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  color: #b9ddcd;
+  text-align: center;
+  span {
+    font-size: clamp(1.05rem, 3.2vw, 1.75rem);
+    font-weight: bold;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+  }
+  svg {
+    width: clamp(83px, 13vw, 142px);
+  }
+}
+.windowPosition {
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  padding-bottom: 12px;
+}
+.windowContent {
+  text-align: center;
+  padding: clamp(11px, 3vw, 24px);
+  h2 {
+    font-size: clamp(1.15rem, 3vw, 1.6rem);
+    margin: 4px 0 8px;
+    overflow-wrap: anywhere;
+  }
+  p {
+    margin: 6px 0 10px;
+  }
+}
+.event {
+  font-size: 0.85rem;
+  color: #30304a;
+  overflow-wrap: anywhere;
+}
+.giftButton {
+  display: grid;
+  gap: 2px;
+  place-items: center;
+  width: min(100%, 188px);
+  margin: 13px auto 10px;
+  svg {
+    width: 104px;
+    height: 104px;
+    animation: idle 3s ease-in-out infinite;
+  }
+  &:hover:enabled svg,
+  &:focus-visible svg {
+    animation: none;
+    transform: translateY(-3px);
+  }
+  &:disabled svg {
+    animation: none;
+  }
+  svg.opening {
+    animation: open 0.65s ease-out both;
+  }
+}
+.progress {
+  text-align: left;
+  border-top: 1px solid #808080;
+  box-shadow: inset 0 1px #fff;
+  margin-top: 17px;
+  padding-top: 10px;
+  h3 {
+    font-size: 0.94rem;
+    margin: 0 0 8px;
+  }
+  p {
+    font-size: 0.88rem;
+    margin: 7px 0 0;
+  }
+}
+.error {
+  color: #75001d;
+}
+.taskbar {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 5px;
+  border-top: 2px solid white;
+  padding: 4px 5px;
+  background: retro.$surface;
+  svg {
+    width: 23px;
+    height: 23px;
+  }
+  > button {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-weight: bold;
+  }
+}
+.tray {
+  @include retro.sunken;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 4px;
+  min-width: 0;
+  button {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  time {
+    min-width: 41px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+}
+@keyframes idle {
+  50% {
+    transform: translateY(-3px);
+  }
+}
+@keyframes open {
+  0% {
+    transform: scale(0.9);
+  }
+  50% {
+    transform: scale(1.08);
+  }
+}
+@media (min-width: 680px) {
+  .workspace {
+    grid-template: minmax(0, 1fr) / 115px minmax(0, 1fr) 115px;
+  }
+  .shortcut {
+    align-self: start;
+  }
+  .windowPosition {
+    padding-bottom: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .giftButton svg,
+  .giftButton svg.opening {
+    animation: none;
+  }
+}

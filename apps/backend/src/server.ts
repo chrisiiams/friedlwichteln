@@ -34,6 +34,7 @@ async function start() {
           origin: env.APP_ORIGIN ?? 'http://127.0.0.1:5173',
           secureCookies: env.NODE_ENV === 'production',
           passwordHash: env.ADMIN_PASSWORD_HASH,
+          photoDirectory: env.PHOTO_STORAGE_DIR,
         }
       : undefined,
   )

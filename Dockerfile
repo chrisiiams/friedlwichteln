@@ -2,7 +2,9 @@ FROM node:24-bookworm-slim AS node-base
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates openssl \
     && rm -rf /var/lib/apt/lists/* \
-    && chown node:node /app
+    && mkdir -p /app/participant-photos \
+    && chown node:node /app /app/participant-photos \
+    && chmod 700 /app/participant-photos
 USER node
 
 FROM node-base AS dependencies

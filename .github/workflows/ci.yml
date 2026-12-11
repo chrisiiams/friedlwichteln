@@ -44,6 +44,8 @@ jobs:
           TEST_DATABASE_URL: postgresql://ci:ci-test-only@127.0.0.1:5433/friedlwichteln_test
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+        env:
+          TEST_DATABASE_URL: postgresql://ci:ci-test-only@127.0.0.1:5433/friedlwichteln_test
       - run: npm run build
       - run: docker compose -f compose.dev.yaml config --quiet
       - run: docker compose -f compose.prod.yaml config --quiet

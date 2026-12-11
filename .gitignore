@@ -6,6 +6,7 @@ coverage/
 playwright-report/
 test-results/
 .work/
+participant-photos/
 .env
 .env.*
 !.env.example

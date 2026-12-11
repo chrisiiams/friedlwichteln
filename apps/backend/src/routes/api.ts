@@ -19,6 +19,12 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { verifyPassword } from '../auth/password.js'
 import { createSessions } from '../auth/sessions.js'
 import { createEventService, EventError } from '../domain/events.js'
+import {
+  createPhotoStore,
+  photoBodyLimit,
+  photoContentType,
+  readPhotoUpload,
+} from '../photos.js'
 import { ApiError, readRequest } from './errors.js'
 
 export type ApiOptions = {
@@ -26,6 +32,7 @@ export type ApiOptions = {
   origin: string
   secureCookies: boolean
   passwordHash?: string
+  photoDirectory?: string
 }
 
 function rateLimit(limit: number, windowSeconds: number) {
@@ -61,6 +68,9 @@ function timestamps<T extends { createdAt: Date; updatedAt: Date }>(record: T) {
 
 export function registerApi(app: FastifyInstance, options: ApiOptions) {
   const events = createEventService(options.db)
+  const photos = createPhotoStore(
+    options.photoDirectory ?? 'participant-photos',
+  )
   const sessions = createSessions(
     options.db,
     options.secureCookies,
@@ -75,6 +85,13 @@ export function registerApi(app: FastifyInstance, options: ApiOptions) {
         'A matching Origin header is required',
       )
     }
+  }
+
+  async function removePhoto(key: string | null, request: FastifyRequest) {
+    if (key)
+      await photos.remove(key).catch(() => {
+        request.log.warn({ requestId: request.id }, 'Photograph cleanup failed')
+      })
   }
 
   void app.register(
@@ -101,6 +118,22 @@ export function registerApi(app: FastifyInstance, options: ApiOptions) {
           recipientName: result.recipientName,
           firstRevealedAt: result.firstRevealedAt.toISOString(),
         })
+      })
+      participant.get('/recipient-photo', async (request, reply) => {
+        const data = await events.readRecipientPhoto(
+          invitation(request),
+          photos.read,
+        )
+        if (!data)
+          throw new ApiError(
+            404,
+            'PHOTO_NOT_FOUND',
+            'No recipient photograph is available',
+          )
+        return reply
+          .type(photoContentType)
+          .header('X-Content-Type-Options', 'nosniff')
+          .send(data)
       })
     },
     { prefix: '/api/participant' },
@@ -193,10 +226,77 @@ export function registerApi(app: FastifyInstance, options: ApiOptions) {
               request.params,
             )
             readRequest(emptyRequestSchema, request.body)
-            await events.removeParticipant(id, participantId)
+            await removePhoto(
+              await events.removeParticipant(id, participantId),
+              request,
+            )
             return reply.code(204).send()
           },
         )
+        management.delete(
+          '/events/:id/participants/:participantId/photo',
+          async (request, reply) => {
+            const { id, participantId } = readRequest(
+              participantParamsSchema,
+              request.params,
+            )
+            readRequest(emptyRequestSchema, request.body)
+            await removePhoto(
+              await events.setParticipantPhoto(id, participantId, null),
+              request,
+            )
+            return reply.code(204).send()
+          },
+        )
+        void management.register(async (uploads) => {
+          uploads.addContentTypeParser(
+            'multipart/form-data',
+            { parseAs: 'buffer' },
+            (_request, body, done) => {
+              done(null, body)
+            },
+          )
+          uploads.put(
+            '/events/:id/participants/:participantId/photo',
+            { bodyLimit: photoBodyLimit },
+            async (request, reply) => {
+              const { id, participantId } = readRequest(
+                participantParamsSchema,
+                request.params,
+              )
+              if (!Buffer.isBuffer(request.body))
+                throw new ApiError(
+                  415,
+                  'UNSUPPORTED_MEDIA_TYPE',
+                  'Expected multipart form data',
+                )
+              const key = await photos.write(
+                await readPhotoUpload(
+                  request.body,
+                  request.headers['content-type'] ?? '',
+                ),
+              )
+              let previous: string | null
+              try {
+                previous = await events.setParticipantPhoto(
+                  id,
+                  participantId,
+                  key,
+                )
+              } catch (error) {
+                if (error instanceof EventError) await removePhoto(key, request)
+                else
+                  request.log.warn(
+                    { requestId: request.id },
+                    'Photograph update outcome requires reconciliation',
+                  )
+                throw error
+              }
+              await removePhoto(previous, request)
+              return reply.code(204).send()
+            },
+          )
+        })
         management.post(
           '/events/:id/participants/:participantId/rotate-token',
           async (request) => {
