@@ -15,6 +15,25 @@ Open http://127.0.0.1:5173. The development indicator checks `/api/health` throu
 
 With Docker Engine and Compose, run `docker compose -f compose.dev.yaml up --build` and open the same frontend URL. Run `docker compose -f compose.dev.yaml up -d db` instead to add only PostgreSQL to local Node development. Compose uses a disposable development database password and publishes PostgreSQL on loopback. Rebuild the development containers after source changes. The local npm workflow watches source files.
 
+## Seed a local demo on Windows
+
+From the repository root in PowerShell, start just PostgreSQL with Docker Desktop running in Linux-container mode. Create the dedicated database once.
+
+```powershell
+docker compose -f compose.dev.yaml up -d --wait db
+docker compose -f compose.dev.yaml exec db psql -U friedlwichteln -d postgres -c "CREATE DATABASE friedlwichteln_demo;"
+$env:DATABASE_URL = 'postgresql://friedlwichteln:local-development-only@127.0.0.1:5432/friedlwichteln_demo'
+$env:NODE_ENV = 'development'
+npm.cmd run db:migrate
+npm.cmd run db:generate
+npm.cmd run db:seed:demo
+npm.cmd run dev
+```
+
+With native PostgreSQL instead, start its Windows service, then use `psql -h 127.0.0.1 -U postgres -d postgres -c "CREATE DATABASE friedlwichteln_demo;"` or run that SQL in pgAdmin. If `psql` is missing from PATH, run it from your PostgreSQL installation’s `bin` directory. Set `DATABASE_URL` using the local role, password and port before running migration, seed and development commands. Use the same PowerShell environment for those commands. If you set `PHOTO_STORAGE_DIR`, use the same absolute directory for both the seed and backend.
+
+Open the printed Chris link in the browser, start the BIOS sequence, launch `Wichteln.exe`, and open the gift. Each run creates a separate drawn event named **Friedlwichteln 1995 – Demo** with eight fictional participants and synthetic portraits. Existing events and invitations are preserved. The seed accepts only a loopback connection to `friedlwichteln_demo` in development. Keep the printed links local and out of Git.
+
 ## Root scripts
 
 | Command                    | Purpose                                                        |

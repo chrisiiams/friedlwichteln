@@ -28,6 +28,7 @@
     "test:e2e": "playwright test",
     "test:integration": "npm run db:generate && vitest run --config vitest.integration.config.ts",
     "db:migrate": "prisma migrate deploy --schema apps/backend/prisma/schema.prisma",
+    "db:seed:demo": "npm run build -w @friedlwichteln/shared && tsx apps/backend/scripts/seed-demo.ts",
     "db:validate": "prisma validate --schema apps/backend/prisma/schema.prisma",
     "db:generate": "prisma generate --schema apps/backend/prisma/schema.prisma"
   },
