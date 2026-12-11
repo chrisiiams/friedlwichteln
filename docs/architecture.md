@@ -8,7 +8,9 @@
 | `infrastructure/caddy` | HTTPS, static frontend files and forwarding of `/api`                         |
 | `tests/e2e`            | Mobile Chromium test for the browser-to-API path                              |
 
-The frontend uses relative API URLs. Vite proxies `/api` to Fastify on port 3001 during development. In production Caddy serves the compiled Vite assets and passes the original `/api` path to Fastify. The API has one endpoint, `GET /api/health`, which returns `{"status":"ok"}` as a process liveness check. Compose checks PostgreSQL separately using `pg_isready`.
+The frontend uses relative API URLs. Vite proxies `/api` to Fastify on port 3001 during development. In production Caddy serves the compiled Vite assets and passes the original `/api` path to Fastify. `GET /api/health` returns `{"status":"ok"}` as a process liveness check. Compose checks PostgreSQL separately using `pg_isready`.
+
+Fastify registers the participant and administrator API when the backend has a database URL. Route handlers validate inputs and serialize allowlisted response fields with Zod contracts from the shared workspace. The backend event service owns authorization-by-invitation, event lifecycle and reveal persistence. The administrator authentication code manages persistent sessions independently of the event service. See the [API reference](api.md).
 
 The shared workspace emits JavaScript and declaration files consumed by the application workspaces. Root scripts compile it before starting or verifying the applications.
 

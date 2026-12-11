@@ -7,6 +7,7 @@
 - Keep secrets out of Git, logs and frontend assets. Use synthetic fixtures only. Keep database and application ports private in production. Prefer unprivileged containers. Treat any future participant data, invitations and assignments as private.
 - Test API routes with Fastify injection and browser integration with Playwright. Add regression coverage when behavior changes. For infrastructure changes, validate Compose and exercise affected containers where a Docker Engine is available.
 - Work is done when acceptance criteria and applicable lint, format, type, test and build checks pass, deployment documentation matches the changes and any unverified checks are identified.
+
 # Git and Change Management
 
 - Keep changes strictly scoped to the assigned work package.

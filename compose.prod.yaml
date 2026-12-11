@@ -29,6 +29,8 @@ services:
     restart: unless-stopped
     environment:
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
+      ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:-}
+      APP_ORIGIN: https://friedlwichteln.duckdns.org
     networks: [edge, database]
     depends_on:
       db:

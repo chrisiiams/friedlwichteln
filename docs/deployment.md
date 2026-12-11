@@ -6,13 +6,17 @@ Use the npm development workflow for live editing on Windows and Linux. For a co
 
 For local Prisma validation, set `DATABASE_URL` to a PostgreSQL URL. With the development database, use `postgresql://friedlwichteln:local-development-only@127.0.0.1:5432/friedlwichteln`. Prisma reads `.env` from the workspace root, or use `$env:DATABASE_URL = '...'` in PowerShell and `export DATABASE_URL='...'` in a POSIX shell. Schema validation does not require a live database.
 
-Run `npm run db:migrate` against the intended development database to apply the initial application migration. The health endpoint does not rely on the database. Prisma migrations are an explicit operation and do not run during service startup.
+Run `npm run db:migrate` against the intended development database to apply the domain and administrator session migrations. The health endpoint does not rely on the database. Prisma migrations are an explicit operation and do not run during service startup.
+
+Run `npm run --silent admin:hash-password` in a local terminal and enter a password at the hidden prompt. Set `ADMIN_PASSWORD_HASH` to the resulting line. Keep the hash in a private environment file or inject it into the process environment. For host development, export `DATABASE_URL` and `ADMIN_PASSWORD_HASH` before `npm run dev`. For Compose development, set the hash in the root `.env`. The expected browser origin is `http://127.0.0.1:5173`. Set `APP_ORIGIN` for direct backend process launches using a different browser origin.
 
 ## Ubuntu 24.04 production VPS
 
 Install Docker Engine and the Docker Compose plugin. Point `friedlwichteln.duckdns.org` to the VPS. Allow TCP ports 80 and 443 to reach Caddy. Allow UDP 443 if using HTTP/3. Caddy uses public DNS and the published ports for HTTPS and stores certificates and account information in its named data volume. See [Caddy automatic HTTPS](https://caddyserver.com/docs/automatic-https).
 
 Copy `.env.example` to `.env` on the VPS and restrict access to that file. Set a unique `POSTGRES_PASSWORD` and a matching `DATABASE_URL` in the form `postgresql://friedlwichteln:<encoded-password>@db:5432/friedlwichteln`. Percent-encode reserved characters in the URL password. PostgreSQL uses `POSTGRES_PASSWORD` when initializing a new data volume. Changing the environment alone does not rotate a password on an existing volume.
+
+Set `ADMIN_PASSWORD_HASH` to enable administrator login. Production Compose sets `APP_ORIGIN` to `https://friedlwichteln.duckdns.org`. Apply pending migrations using a database connection reachable by the migration process before serving domain traffic. A password hash change takes effect after recreating the backend with the new environment.
 
 ```sh
 docker compose -f compose.prod.yaml config --quiet

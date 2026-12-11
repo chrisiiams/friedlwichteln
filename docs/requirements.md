@@ -16,4 +16,11 @@
 - Draw uniformly from derangements using cryptographic randomness and commit the draw as one transaction.
 - Store invitation token hashes and preserve the first reveal timestamp on repeated access.
 - Verify draw invariants with unit tests and lifecycle, concurrency, rollback and relational constraints with an isolated PostgreSQL integration suite.
-- Public domain routes, administrator authentication, the final frontend and deployment remain future work.
+- The final frontend and deployment remain future work.
+
+## WIC-004 requirements
+
+- Expose self-only participant identity, aggregate progress and idempotent reveal using invitation bearer tokens.
+- Expose event administration to one password-authenticated administrator using expiring PostgreSQL sessions, origin checks on writes and rate limits.
+- Use shared Zod contracts, reject malformed requests, and return structured errors with safe messages.
+- Limit request size, disable cross-origin sharing, and exclude credentials, token hashes and assignment mappings from management responses and logs.

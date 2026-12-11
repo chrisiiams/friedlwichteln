@@ -1,6 +1,6 @@
 # Friedlwichteln
 
-Friedlwichteln is a private family Secret Santa project. The existing frontend is a synthetic demo. The backend contains internal PostgreSQL-backed event and drawing services alongside the Fastify health endpoint.
+Friedlwichteln is a private family Secret Santa project. The existing frontend is a synthetic demo. The backend provides a PostgreSQL-backed [participant and administrator API](docs/api.md) alongside the Fastify health endpoint.
 
 ## Start developing
 

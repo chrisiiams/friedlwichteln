@@ -68,7 +68,103 @@ export function createEventService(db: PrismaClient) {
     })
   }
 
+  function withInvitation<T>(
+    token: string,
+    operation: (
+      tx: Prisma.TransactionClient,
+      participant: {
+        id: string
+        eventId: string
+        name: string
+        firstRevealedAt: Date | null
+      },
+      status: EventStatus,
+    ) => Promise<T>,
+  ) {
+    if (!/^[\w-]{43}$/.test(token)) throw new EventError('INVALID_INVITATION')
+    const invitationTokenHash = hashToken(token)
+    return transaction(async (tx) => {
+      const invitation = await tx.participant.findUnique({
+        where: { invitationTokenHash },
+        select: { eventId: true },
+      })
+      if (!invitation) throw new EventError('INVALID_INVITATION')
+      const event = await lockEvent(tx, invitation.eventId)
+      const participant = await tx.participant.findUnique({
+        where: { invitationTokenHash },
+        select: { id: true, eventId: true, name: true, firstRevealedAt: true },
+      })
+      if (
+        !participant ||
+        participant.eventId !== invitation.eventId ||
+        !event ||
+        event.status === 'CLOSED'
+      ) {
+        throw new EventError('INVALID_INVITATION')
+      }
+      return operation(tx, participant, event.status)
+    })
+  }
+
+  async function countReveals(tx: Prisma.TransactionClient, eventId: string) {
+    const total = await tx.participant.count({ where: { eventId } })
+    const revealed = await tx.participant.count({
+      where: { eventId, firstRevealedAt: { not: null } },
+    })
+    return { total, revealed }
+  }
+
   return {
+    listEvents() {
+      return db.event.findMany({
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+      })
+    },
+
+    getEvent(eventId: string) {
+      return withEvent(eventId, async (tx) => {
+        const event = await tx.event.findUniqueOrThrow({
+          where: { id: eventId },
+          include: {
+            participants: {
+              orderBy: [{ name: 'asc' }, { id: 'asc' }],
+              select: { id: true, name: true, firstRevealedAt: true },
+            },
+          },
+        })
+        const { participants, ...details } = event
+        return {
+          ...details,
+          participants: participants.map(({ id, name, firstRevealedAt }) => ({
+            id,
+            name,
+            hasRevealed: firstRevealedAt !== null,
+          })),
+        }
+      })
+    },
+
+    getParticipant(token: string) {
+      return withInvitation(token, async (tx, participant, eventStatus) => {
+        const event = await tx.event.findUniqueOrThrow({
+          where: { id: participant.eventId },
+          select: { name: true },
+        })
+        return {
+          participantName: participant.name,
+          eventName: event.name,
+          eventStatus,
+          hasRevealed: participant.firstRevealedAt !== null,
+        }
+      })
+    },
+
+    getParticipantProgress(token: string) {
+      return withInvitation(token, (tx, participant) =>
+        countReveals(tx, participant.eventId),
+      )
+    },
+
     createEvent(name: string) {
       return db.event.create({ data: { name: nameForStorage(name) } })
     },
@@ -129,29 +225,8 @@ export function createEventService(db: PrismaClient) {
     },
 
     async revealAssignment(token: string) {
-      if (!/^[\w-]{43}$/.test(token)) throw new EventError('INVALID_INVITATION')
-      const invitationTokenHash = hashToken(token)
-      return transaction(async (tx) => {
-        const invitation = await tx.participant.findUnique({
-          where: { invitationTokenHash },
-          select: { eventId: true },
-        })
-        if (!invitation) throw new EventError('INVALID_INVITATION')
-
-        const event = await lockEvent(tx, invitation.eventId)
-        const participant = await tx.participant.findUnique({
-          where: { invitationTokenHash },
-          select: { id: true, eventId: true, firstRevealedAt: true },
-        })
-        if (
-          !participant ||
-          participant.eventId !== invitation.eventId ||
-          !event ||
-          event.status === 'CLOSED'
-        ) {
-          throw new EventError('INVALID_INVITATION')
-        }
-        if (event.status !== 'DRAWN') throw new EventError('INVALID_STATE')
+      return withInvitation(token, async (tx, participant, status) => {
+        if (status !== 'DRAWN') throw new EventError('INVALID_STATE')
 
         const assignment = await tx.assignment.findUniqueOrThrow({
           where: {
@@ -176,13 +251,7 @@ export function createEventService(db: PrismaClient) {
     },
 
     getRevealProgress(eventId: string) {
-      return withEvent(eventId, async (tx) => {
-        const total = await tx.participant.count({ where: { eventId } })
-        const revealed = await tx.participant.count({
-          where: { eventId, firstRevealedAt: { not: null } },
-        })
-        return { total, revealed }
-      })
+      return withEvent(eventId, (tx) => countReveals(tx, eventId))
     },
 
     closeEvent(eventId: string) {

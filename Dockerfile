@@ -14,7 +14,7 @@ RUN npm ci
 
 FROM dependencies AS dev
 COPY --chown=node:node . .
-RUN npm run build -w @friedlwichteln/shared
+RUN npm run db:generate && npm run build -w @friedlwichteln/shared
 
 FROM dev AS build
 RUN npm run build
@@ -26,6 +26,7 @@ COPY --chown=node:node apps/backend/package.json apps/backend/
 COPY --chown=node:node apps/frontend/package.json apps/frontend/
 COPY --chown=node:node packages/shared/package.json packages/shared/
 RUN npm ci --omit=dev
+COPY --chown=node:node --from=build /app/node_modules/.prisma/client node_modules/.prisma/client
 COPY --chown=node:node --from=build /app/apps/backend/dist apps/backend/dist
 COPY --chown=node:node --from=build /app/packages/shared/dist packages/shared/dist
 CMD ["node", "apps/backend/dist/server.js"]

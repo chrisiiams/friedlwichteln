@@ -39,4 +39,26 @@ describe('backend environment', () => {
       /^Invalid environment variables: PORT$/,
     )
   })
+
+  it('requires a canonical HTTPS origin for production administrator access', () => {
+    const config = {
+      NODE_ENV: 'production',
+      DATABASE_URL: 'postgresql://db:5432/friedlwichteln',
+      ADMIN_PASSWORD_HASH: `scrypt-v1:${'0'.repeat(32)}:${'0'.repeat(64)}`,
+    }
+    for (const APP_ORIGIN of [
+      undefined,
+      'not a URL',
+      'https://example.test/',
+      'http://example.test',
+    ]) {
+      expect(() => readEnvironment({ ...config, APP_ORIGIN })).toThrow(
+        /^Invalid environment variables: APP_ORIGIN$/,
+      )
+    }
+    expect(
+      readEnvironment({ ...config, APP_ORIGIN: 'https://example.test' })
+        .APP_ORIGIN,
+    ).toBe('https://example.test')
+  })
 })

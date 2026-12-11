@@ -10,7 +10,7 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "npm run build -w @friedlwichteln/shared && concurrently -k -n shared,backend,frontend \"npm run dev -w @friedlwichteln/shared\" \"npm run dev:backend\" \"npm run dev:frontend\"",
+    "dev": "npm run db:generate && npm run build -w @friedlwichteln/shared && concurrently -k -n shared,backend,frontend \"npm run dev -w @friedlwichteln/shared\" \"npm run dev:backend\" \"npm run dev:frontend\"",
     "dev:frontend": "npm run dev -w @friedlwichteln/frontend",
     "dev:backend": "npm run dev -w @friedlwichteln/backend",
     "build": "npm run db:generate && npm run build -w @friedlwichteln/shared && npm run build -w @friedlwichteln/backend && npm run build -w @friedlwichteln/frontend",
@@ -18,6 +18,7 @@
     "typecheck": "npm run db:generate && npm run build -w @friedlwichteln/shared && npm run typecheck --workspaces && tsc -p tsconfig.tools.json",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "admin:hash-password": "tsx apps/backend/scripts/hash-admin-password.ts",
     "test": "npm run build -w @friedlwichteln/shared && vitest run",
     "test:e2e": "playwright test",
     "test:integration": "npm run db:generate && vitest run --config vitest.integration.config.ts",

@@ -13,6 +13,15 @@ enum EventStatus {
   CLOSED
 }
 
+model AdminSession {
+  tokenHash         String   @id @db.Char(64)
+  credentialVersion String   @db.Char(64)
+  expiresAt         DateTime
+  createdAt         DateTime @default(now())
+
+  @@index([expiresAt])
+}
+
 model Event {
   id           String        @id @default(uuid()) @db.Uuid
   name         String
