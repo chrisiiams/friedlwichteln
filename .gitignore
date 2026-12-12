@@ -10,6 +10,11 @@ participant-photos/
 .env
 .env.*
 !.env.example
+!.env.development.example
+backups/
+*.dump
+*.sql.gz
+*.tar.gz
 *.local
 .vscode/
 .idea/

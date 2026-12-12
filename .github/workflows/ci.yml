@@ -42,7 +42,7 @@ jobs:
         env:
           DATABASE_URL: postgresql://ci:ci-test-only@127.0.0.1:5433/friedlwichteln_test
           TEST_DATABASE_URL: postgresql://ci:ci-test-only@127.0.0.1:5433/friedlwichteln_test
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm run test:e2e
         env:
           TEST_DATABASE_URL: postgresql://ci:ci-test-only@127.0.0.1:5433/friedlwichteln_test
@@ -51,7 +51,9 @@ jobs:
       - run: docker compose -f compose.prod.yaml config --quiet
       - run: docker compose -f compose.prod.yaml build
       - run: docker run --rm friedlwichteln-gateway:local caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+      - run: docker compose -f compose.dev.yaml up -d --wait db
+      - run: docker compose -f compose.dev.yaml run --build --rm --no-deps backend npm run db:migrate
       - run: docker compose -f compose.dev.yaml up --build --wait --wait-timeout 120
-      - run: curl --fail http://127.0.0.1:5173/api/health
+      - run: curl --fail http://127.0.0.1:5173/api/ready
       - if: always()
         run: docker compose -f compose.dev.yaml down

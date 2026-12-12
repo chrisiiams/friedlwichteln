@@ -29,3 +29,5 @@
 - Each accepted work package must be committed and pushed before starting the next one.
 
 - Failed CI checks must be investigated before proceeding.
+
+Use process-scoped variables and isolated ports, databases and volumes for test runs. Preserve existing local environment files. Keep dumps, backup archives, generated photos and browser artifacts out of Git and Docker build contexts.

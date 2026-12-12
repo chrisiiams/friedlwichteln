@@ -8,6 +8,7 @@ const password = 'Local synthetic browser test password'
 
 test('admin manages an event through the real API without seeing assignments', async ({
   browser,
+  browserName,
   baseURL,
 }) => {
   test.skip(
@@ -19,7 +20,7 @@ test('admin manages an event through the real API without seeing assignments', a
   if (new URL(database).pathname !== '/friedlwichteln_test')
     throw new Error('Use an isolated test database')
   const db = new PrismaClient({ datasourceUrl: database })
-  const directory = resolve('test-results/wic-007')
+  const directory = resolve('test-results/wic-007', browserName)
   await mkdir(directory, { recursive: true })
   const desktop = await browser.newContext({
     baseURL,
@@ -30,7 +31,7 @@ test('admin manages an event through the real API without seeing assignments', a
     baseURL,
     deviceScaleFactor: 1,
     viewport: { width: 360, height: 740 },
-    isMobile: true,
+    isMobile: browserName !== 'firefox',
     hasTouch: true,
   })
   const names = [

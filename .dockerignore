@@ -2,10 +2,14 @@
 **/dist
 **/*.tsbuildinfo
 .git
-.env
-.env.*
+**/.env
+**/.env.*
 .work
 coverage
 playwright-report
 test-results
 **/participant-photos
+**/backups
+**/*.dump
+**/*.sql.gz
+**/*.tar.gz

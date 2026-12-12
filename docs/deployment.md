@@ -1,40 +1,40 @@
-# Deployment
+﻿# Deployment
 
-## Development
-
-Use the npm development workflow for live editing on Windows and Linux. For a containerized development snapshot, run `docker compose -f compose.dev.yaml up --build`. Use `docker compose -f compose.dev.yaml down` to stop it. The named database volume persists across normal shutdowns.
-
-For local Prisma validation, set `DATABASE_URL` to a PostgreSQL URL. With the development database, use `postgresql://friedlwichteln:local-development-only@127.0.0.1:5432/friedlwichteln`. Prisma reads `.env` from the workspace root, or use `$env:DATABASE_URL = '...'` in PowerShell and `export DATABASE_URL='...'` in a POSIX shell. Schema validation does not require a live database.
-
-Run `npm run db:migrate` against the intended development database to apply migrations, including the participant photo key. The health endpoint does not rely on the database. Prisma migrations are an explicit operation and do not run during service startup.
-
-Run `npm run --silent admin:hash-password` in a local terminal and enter a password at the hidden prompt. Set `ADMIN_PASSWORD_HASH` to the resulting line. Keep the hash in a private environment file or inject it into the process environment. For host development, export `DATABASE_URL` and `ADMIN_PASSWORD_HASH` before `npm run dev`. For Compose development, set the hash in the root `.env`. The expected browser origin is `http://127.0.0.1:5173`. Set `APP_ORIGIN` for direct backend process launches using a different browser origin.
+For Windows and Linux development, follow [README](../README.md). For a containerized development snapshot, start `db` with `docker compose -f compose.dev.yaml up -d --wait db`, apply migrations with `npm run db:migrate:dev` using the local development database URL, then run `docker compose -f compose.dev.yaml up --build`.
 
 ## Ubuntu 24.04 production VPS
 
-Install Docker Engine and the Docker Compose plugin. Point `friedlwichteln.duckdns.org` to the VPS. Allow TCP ports 80 and 443 to reach Caddy. Allow UDP 443 if using HTTP/3. Caddy uses public DNS and the published ports for HTTPS and stores certificates and account information in its named data volume. See [Caddy automatic HTTPS](https://caddyserver.com/docs/automatic-https).
+Install Docker Engine and the Compose plugin. Point `friedlwichteln.duckdns.org` to the VPS and allow TCP 80 and 443 to reach Caddy. Allow UDP 443 for HTTP/3. Preserve Caddy's data volume for certificate and account state. [Caddy automatic HTTPS](https://caddyserver.com/docs/automatic-https)
 
-Copy `.env.example` to `.env` on the VPS and restrict access to that file. Set a unique `POSTGRES_PASSWORD` and a matching `DATABASE_URL` in the form `postgresql://friedlwichteln:<encoded-password>@db:5432/friedlwichteln`. Percent-encode reserved characters in the URL password. PostgreSQL uses `POSTGRES_PASSWORD` when initializing a new data volume. Changing the environment alone does not rotate a password on an existing volume.
+Install the matching source checkout or Compose configuration. Copy `.env.example` to a private `.env` with mode 0600. Set a unique PostgreSQL password and its matching `DATABASE_URL` using host `db`. Percent-encode reserved characters in the URL password. Changing the environment alone does not rotate a password on an existing volume. Use single quotes around the generated administrator password hash in the env file. Set immutable `BACKEND_IMAGE` and `GATEWAY_IMAGE` references for published releases.
 
-Set `ADMIN_PASSWORD_HASH` to enable administrator login. Production Compose sets `APP_ORIGIN` to `https://friedlwichteln.duckdns.org`. Apply pending migrations using a database connection reachable by the migration process before serving domain traffic. A password hash change takes effect after recreating the backend with the new environment.
+Run `docker compose -f compose.prod.yaml config --quiet`. Start the database and apply pending migrations from an approved maintenance environment with the Prisma CLI and access to the private database network. The serving image contains the generated Prisma Client. Start the services with `docker compose -f compose.prod.yaml up -d --wait`. Confirm `/admin`, `/api/health` and `/api/ready` over HTTPS. Readiness must return 200 before participant traffic. Recreate the backend after an administrator password hash change.
+
+The backend writes private WebP files to the named photo volume as the unprivileged Node user. Keep directory mode 0700 and file mode 0600. For a host-run backend, place the application-owned photo directory outside the web root. Preserve the PostgreSQL, photo and Caddy volumes across updates. Avoid `down -v` on any project with data to retain.
+
+## Backup and recovery
+
+Run the scripts from the checkout matching the deployment on Linux or WSL with Docker Compose, Bash, GNU tar and coreutils. Use a private, absolute backup destination. Stop any direct database or photo writers before starting. The backup stops the running backend for the database and photo snapshot and resumes it on exit. Allow for a brief application outage.
 
 ```sh
-docker compose -f compose.prod.yaml config --quiet
-docker compose -f compose.prod.yaml up -d --build --wait
-docker compose -f compose.prod.yaml ps
-curl --fail https://friedlwichteln.duckdns.org/api/health
+bash ops/backup.sh friedlwichteln /srv/friedlwichteln/.env /srv/backups/friedlwichteln
 ```
 
-Back up PostgreSQL before updates that add migrations. Preserve the PostgreSQL and Caddy named volumes across updates. Avoid `down -v` unless deliberately removing stored data.
+Use the actual production Compose project name in place of `friedlwichteln`. The timestamped directory contains a custom PostgreSQL dump, photo archive, deployment environment and configuration snapshots, revision and SHA-256 manifest. The environment and dump are sensitive. Keep the directory at mode 0700 and files at 0600, encrypt off-server copies and limit access to operators. Seven daily and four weekly backups are a starting retention policy. Record the active image digests and protect Caddy state separately. The production schedule belongs to WIC-009.
 
-Compose mounts the private `participant-photos` volume at `/app/participant-photos`. For a host-run backend, set `PHOTO_STORAGE_DIR` to an application-owned directory outside the web root. The default `participant-photos` directory is relative to the backend working directory. Keep write access limited to the backend user.
+Restore only trusted artifacts. SHA-256 detects corruption. Use a new project with the required prefix and retain the original deployment until the restored system is verified.
 
-The image prepares the photo directory for the non-root Node user with mode 0700. After restoring a volume, verify the mount is writable by that user and retains private directory and file permissions. Run Prisma migrations from a maintenance environment with the CLI installed. The serving image contains the generated Prisma Client.
+```sh
+backup=/srv/backups/friedlwichteln/REPLACE_WITH_TIMESTAMPED_DIRECTORY
+project=friedlwichteln-restore-rehearsal
+bash ops/restore.sh "$project" "$backup"
+docker compose --project-directory "$PWD" --env-file "$backup/deployment.env" -p "$project" -f "$backup/compose.prod.yaml" up -d --wait backend
+```
 
-Back up PostgreSQL and the photo directory as a matched pair, with photo writes paused during the snapshot. Restore both before starting the backend. Uncertain database commits and failed file cleanup can leave an unreferenced file. During a maintenance window, compare stored UUID filenames with the database references before removing such files. Do not remove files while uploads are active.
+The script verifies the archive, refuses existing destination resources, and restores PostgreSQL in one transaction. It extracts photos as the backend user and leaves Caddy stopped. Verify the backend readiness status, an existing invitation, its assignment and first reveal timestamp, and the referenced photo bytes and permissions. If a rehearsal fails, diagnose it and retry with a fresh project name. After verification, shut down the rehearsal using the same Compose arguments. Remove its volumes only after confirming the isolated project name and that the restored data is disposable. Plan live traffic cutover and session revocation with the deployment operator.
 
-For browser verification against real PostgreSQL, apply migrations to an isolated `friedlwichteln_test` database, set `TEST_DATABASE_URL`, then run `npm run test:e2e`. The real workflow creates disposable fixtures and captures six browser screenshots in `test-results/wic-005-006`. Modern browsers are required for native dialogs and AbortSignal helpers. If browser audio is unavailable or playback is blocked, the participant flow continues silently.
+A database commit and a filesystem write cannot share a transaction. During a maintenance window, compare stored UUID filenames with database references before removing unreferenced files.
 
-## Future GHCR workflow
+## GHCR deployment preparation
 
-Build and publish Dockerfile targets `backend` and `gateway` from the same commit. The gateway image contains the compiled frontend. Supply `BACKEND_IMAGE` and `GATEWAY_IMAGE` with immutable tags or digests. Authenticate the deployment host if the packages are private, then run `docker compose -f compose.prod.yaml pull backend gateway` and `docker compose -f compose.prod.yaml up -d --no-build --wait`. Docker Compose supports image references with a local build definition. See [Compose build and image precedence](https://docs.docker.com/reference/compose-file/build/#using-build-and-image).
+Publish Dockerfile targets `backend` and `gateway` from the same commit, then set the two immutable image references. Authenticate to GHCR if the packages are private, pull both images and start with `docker compose -f compose.prod.yaml up -d --no-build --wait`. [Compose build and image precedence](https://docs.docker.com/reference/compose-file/build/#using-build-and-image)

@@ -10,7 +10,7 @@
 
 The frontend uses relative API URLs. Vite proxies `/api` to Fastify on port 3001 during development. In production Caddy serves the compiled Vite assets and passes the original `/api` path to Fastify. `GET /api/health` returns `{"status":"ok"}` as a process liveness check. Compose checks PostgreSQL separately using `pg_isready`.
 
-Fastify registers the participant and administrator API when the backend has a database URL. Route handlers validate inputs and serialize allowlisted response fields with Zod contracts from the shared workspace. The backend event service owns authorization-by-invitation, event lifecycle and reveal persistence. The administrator authentication code manages persistent sessions independently of the event service. See the [API reference](api.md).
+Fastify verifies PostgreSQL connectivity and the application schema before listening. Compose uses the separate readiness endpoint, which probes the live connection and coalesces overlapping checks. The explicitly isolated test process can expose liveness without a database. Route handlers validate inputs and serialize allowlisted response fields with shared Zod contracts. The event service owns authorization-by-invitation, event lifecycle and reveal persistence. See the [API reference](api.md).
 
 The shared workspace emits JavaScript and declaration files consumed by the application workspaces. Root scripts compile it before starting or verifying the applications.
 

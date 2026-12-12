@@ -9,7 +9,10 @@ const environmentSchema = z
       .default('development'),
     HOST: z.string().trim().min(1).default('127.0.0.1'),
     PORT: z.coerce.number().int().min(1).max(65535).default(3001),
-    DATABASE_URL: z.url({ protocol: /^postgres(?:ql)?$/ }).optional(),
+    DATABASE_URL: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.url({ protocol: /^postgres(?:ql)?$/ }).optional(),
+    ),
     ADMIN_PASSWORD_HASH: z.preprocess(
       (value) => (value === '' ? undefined : value),
       z.string().regex(passwordHashPattern).optional(),
@@ -18,11 +21,14 @@ const environmentSchema = z
     PHOTO_STORAGE_DIR: z.string().trim().min(1).optional(),
   })
   .superRefine((env, context) => {
-    if (env.ADMIN_PASSWORD_HASH && !env.DATABASE_URL) {
+    if (
+      !env.DATABASE_URL &&
+      (env.NODE_ENV !== 'test' || env.ADMIN_PASSWORD_HASH)
+    ) {
       context.addIssue({
         code: 'custom',
         path: ['DATABASE_URL'],
-        message: 'Required for administrator authentication',
+        message: 'Required to serve the application',
       })
     }
     if (
@@ -34,13 +40,6 @@ const environmentSchema = z
         code: 'custom',
         path: ['APP_ORIGIN'],
         message: 'Production origin must use HTTPS',
-      })
-    }
-    if (env.NODE_ENV === 'production' && !env.DATABASE_URL) {
-      context.addIssue({
-        code: 'custom',
-        path: ['DATABASE_URL'],
-        message: 'Required in production',
       })
     }
   })

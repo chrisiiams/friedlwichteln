@@ -1,6 +1,6 @@
 # REST API
 
-Send requests to the frontend origin under `/api`. The backend enables the domain routes when `DATABASE_URL` is set. `GET /api/health` remains available independently. API responses use `Cache-Control: no-store`.
+Send requests to the frontend origin under `/api`. Application startup requires PostgreSQL and the application schema. `GET /api/health` reports process liveness. `GET /api/ready` returns 200 when PostgreSQL responds and 503 when it is unavailable. Health-only mode is limited to an explicitly configured test process without a database. API responses use `Cache-Control: no-store`.
 
 ## Participant endpoints
 

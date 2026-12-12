@@ -2,6 +2,8 @@ import { createApp } from './app.js'
 import { readEnvironment } from './env.js'
 import { PrismaClient } from '@prisma/client'
 
+class DatabaseStartupError extends Error {}
+
 async function start() {
   const env = readEnvironment(process.env)
   const db = env.DATABASE_URL
@@ -39,6 +41,23 @@ async function start() {
       : undefined,
   )
   if (db) app.addHook('onClose', () => db.$disconnect())
+  if (db) {
+    try {
+      await db.$queryRaw`SELECT "Participant"."photoKey", "AdminSession"."credentialVersion"
+        FROM "Event", "Participant", "Assignment", "AdminSession" LIMIT 0`
+    } catch {
+      await db.$disconnect().catch(() => undefined)
+      throw new DatabaseStartupError(
+        'Database startup check failed. Verify DATABASE_URL, start PostgreSQL and apply migrations.',
+      )
+    }
+  } else {
+    app.log.warn('Test health-only mode. Application API is disabled.')
+  }
+  if (!env.ADMIN_PASSWORD_HASH)
+    app.log.warn(
+      'Administration login is disabled. Set ADMIN_PASSWORD_HASH to enable it.',
+    )
 
   for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     process.once(signal, () => {
@@ -57,8 +76,9 @@ async function start() {
 
 void start().catch((error: unknown) => {
   const message =
-    error instanceof Error &&
-    error.message.startsWith('Invalid environment variables:')
+    error instanceof DatabaseStartupError ||
+    (error instanceof Error &&
+      error.message.startsWith('Invalid environment variables:'))
       ? error.message
       : 'Backend startup failed'
   console.error(message)

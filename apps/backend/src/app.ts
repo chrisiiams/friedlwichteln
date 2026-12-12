@@ -11,6 +11,7 @@ export function createApp(
   const app = Fastify({
     ...options,
     bodyLimit: 8192,
+    requestTimeout: 30000,
     trustProxy: false,
     logController: new LogController({ disableRequestLogging: true }),
   })
@@ -27,6 +28,21 @@ export function createApp(
       status: 'ok',
     }),
   )
+  let probe: Promise<boolean> | undefined
+  app.get('/api/ready', { logLevel: 'warn' }, async (_request, reply) => {
+    if (api) {
+      probe ??= api.db.$queryRaw`SELECT 1`
+        .then(
+          () => true,
+          () => false,
+        )
+        .finally(() => {
+          probe = undefined
+        })
+      if (await probe) return { status: 'ok' }
+    }
+    return reply.code(503).send({ status: 'unavailable' })
+  })
 
   return app
 }

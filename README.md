@@ -6,14 +6,20 @@ Friedlwichteln '95 is a private family Secret Santa application. Open a personal
 
 Use Node.js 24 LTS (or Node.js 22.13+ within the 22 line) with npm.
 
+For initial setup, copy `.env.development.example` to the Git-ignored root `.env.development.local` if you do not already have one. On PowerShell use `if (!(Test-Path .env.development.local)) { Copy-Item .env.development.example .env.development.local }`. On Linux use `cp -n .env.development.example .env.development.local`. Set the local database URL and, if needed, an administrator password hash in that file. Keep existing configuration when updating.
+
 ```sh
 npm ci
+docker compose -f compose.dev.yaml up -d --wait db
+npm run db:migrate:dev
 npm run dev
 ```
 
-Open http://127.0.0.1:5173. The development indicator checks `/api/health` through Vite. Fastify listens on port 3001. A working invitation requires PostgreSQL, applied migrations and a token issued by the [administrator API](docs/api.md).
+On later starts, run PostgreSQL and `npm run dev`. Open http://127.0.0.1:5173. Fastify defaults to port 3001. `/api/health` checks liveness and `/api/ready` checks the database. If startup reports `DATABASE_URL`, verify the root development file, start PostgreSQL and run `npm run db:migrate:dev` before restarting the app.
 
-With Docker Engine and Compose, run `docker compose -f compose.dev.yaml up --build` and open the same frontend URL. Run `docker compose -f compose.dev.yaml up -d db` instead to add only PostgreSQL to local Node development. Compose uses a disposable development database password and publishes PostgreSQL on loopback. Rebuild the development containers after source changes. The local npm workflow watches source files.
+For the full development Compose stack, start the database, run `docker compose -f compose.dev.yaml run --build --rm --no-deps backend npm run db:migrate` once per migration set, then run `docker compose -f compose.dev.yaml up --build`. Compose uses its own settings and does not read the root development file. It publishes development ports on loopback.
+
+Explicit process variables take precedence over local file values, including in isolated tests. For the Vite proxy the order is process variable, existing frontend-local Vite configuration, root development file, then the port-3001 default. Only `API_PROXY_TARGET` is read by Vite from the root file, and it is used server-side. Node reads the backend file without dollar-sign expansion. Keep hashes quoted, for example `ADMIN_PASSWORD_HASH='scrypt-v1:…'`. The production image does not copy local environment files.
 
 ## Seed a local demo on Windows
 
@@ -36,7 +42,7 @@ Open the printed Chris link in the browser, start the BIOS sequence, launch `Wic
 
 ## Open Wichtelverwaltung.exe
 
-Apply the database migrations, generate an administrator password hash locally with `npm run --silent admin:hash-password`, and set the hash as `ADMIN_PASSWORD_HASH` in the same terminal that starts the backend. Open [the administration interface](http://127.0.0.1:5173/admin) on the configured `APP_ORIGIN`. The app uses the server session cookie to restore an active session after a reload.
+Apply the database migrations, generate an administrator password hash locally with `npm run --silent admin:hash-password`, and set the hash as `ADMIN_PASSWORD_HASH` in the root development file or backend process environment. Restart the backend after changes. Open [the administration interface](http://127.0.0.1:5173/admin) on the configured `APP_ORIGIN`. The app uses the server session cookie to restore an active session after a reload.
 
 Create and select an event, add participants and optionally upload photos, then share the invitations as they appear. Link rotation invalidates the previous link. Start the draw after at least two people have been added. The administration view shows progress and first-reveal times. Closing an event disables participant access.
 
@@ -57,10 +63,11 @@ Use process-scoped `TEST_FRONTEND_PORT` and `TEST_BACKEND_PORT` with `npm run te
 | `npm run db:validate`      | Validate the Prisma schema with a PostgreSQL `DATABASE_URL`    |
 | `npm run db:generate`      | Generate Prisma Client                                         |
 | `npm run db:migrate`       | Apply committed migrations to `DATABASE_URL`                   |
+| `npm run db:migrate:dev`   | Apply migrations using the local development settings          |
 | `npm run test:integration` | Run the domain suite against a dedicated PostgreSQL database   |
 
-Run `npx playwright install chromium` before the first browser test. The browser test starts its own local servers, so stop any development processes listening on ports 5173 and 3001 first.
+Run `npx playwright install chromium firefox webkit` before the first browser test. The suite uses three consecutive ports starting at each configured test port. Set `TEST_BROWSER=chromium`, `firefox`, or `webkit` to run a single engine. Environment changes remain scoped to the test process.
 
 For database integration tests, create a disposable PostgreSQL database named `friedlwichteln_test`. Set both `DATABASE_URL` and `TEST_DATABASE_URL` to that database, then run `npm run db:migrate` followed by `npm run test:integration`. The suite writes synthetic fixtures and temporarily adds a constraint to verify transaction rollback. Use a dedicated test database for each concurrent run.
 
-See [architecture](docs/architecture.md), [requirements](docs/requirements.md), [deployment](docs/deployment.md) and [security](docs/security.md).
+See [architecture](docs/architecture.md), [requirements](docs/requirements.md), [deployment](docs/deployment.md) [security](docs/security.md), and [WIC-008 verification](docs/qa.md).

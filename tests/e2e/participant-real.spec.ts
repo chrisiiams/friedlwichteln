@@ -6,6 +6,7 @@ import { resolve } from 'node:path'
 
 test('real participant journey and protected photo on desktop and mobile', async ({
   browser,
+  browserName,
   baseURL,
   request,
 }) => {
@@ -17,20 +18,22 @@ test('real participant journey and protected photo on desktop and mobile', async
   if (new URL(database).pathname !== '/friedlwichteln_test')
     throw new Error('Use an isolated test database')
   const db = new PrismaClient({ datasourceUrl: database })
-  const directory = resolve('test-results/wic-005-006')
+  const directory = resolve('test-results/wic-005-006', browserName)
   const eventIds: string[] = []
   let adminCookie: string | undefined
   await mkdir(directory, { recursive: true })
   const desktop = await browser.newContext({
     baseURL,
     deviceScaleFactor: 1,
+    isMobile: false,
+    hasTouch: false,
     viewport: { width: 1440, height: 900 },
   })
   const mobile = await browser.newContext({
     baseURL,
     deviceScaleFactor: 1,
     viewport: { width: 360, height: 740 },
-    isMobile: true,
+    isMobile: browserName !== 'firefox',
     hasTouch: true,
     reducedMotion: 'reduce',
   })
@@ -111,23 +114,8 @@ test('real participant journey and protected photo on desktop and mobile', async
     await desktop.addInitScript(() => {
       const observed = { starts: 0, stops: 0, resumes: 0, urls: 0, revoked: 0 }
       Object.assign(window, { observed })
-      const start = AudioBufferSourceNode.prototype.start
-      const stop = AudioBufferSourceNode.prototype.stop
-      const resume = AudioContext.prototype.resume
       const create = URL.createObjectURL
       const revoke = URL.revokeObjectURL
-      AudioBufferSourceNode.prototype.start = function (...args) {
-        observed.starts++
-        return start.apply(this, args)
-      }
-      AudioBufferSourceNode.prototype.stop = function (...args) {
-        observed.stops++
-        return stop.apply(this, args)
-      }
-      AudioContext.prototype.resume = function () {
-        observed.resumes++
-        return resume.call(this)
-      }
       URL.createObjectURL = (blob) => {
         observed.urls++
         return create(blob)
@@ -135,6 +123,27 @@ test('real participant journey and protected photo on desktop and mobile', async
       URL.revokeObjectURL = (url) => {
         observed.revoked++
         revoke(url)
+      }
+      if (typeof AudioContext === 'undefined') return
+      const createSource = AudioContext.prototype.createBufferSource
+      const resume = AudioContext.prototype.resume
+      AudioContext.prototype.createBufferSource = function () {
+        const source = createSource.call(this)
+        const start = source.start.bind(source)
+        const stop = source.stop.bind(source)
+        source.start = (...args) => {
+          start(...args)
+          observed.starts++
+        }
+        source.stop = (...args) => {
+          stop(...args)
+          observed.stops++
+        }
+        return source
+      }
+      AudioContext.prototype.resume = function () {
+        observed.resumes++
+        return resume.call(this)
       }
     })
     const page = await desktop.newPage()
@@ -162,7 +171,9 @@ test('real participant journey and protected photo on desktop and mobile', async
       animations: 'disabled',
     })
     expect(await observed()).toMatchObject({ starts: 0, resumes: 0 })
-    await page.keyboard.press('Enter')
+    await page
+      .getByRole('button', { name: 'Press any key to continue...' })
+      .press('Enter')
     await expect(page.getByText('User: Alex')).toBeVisible()
     await page.screenshot({
       path: directory + '/02-authenticated-login.png',
@@ -171,7 +182,18 @@ test('real participant journey and protected photo on desktop and mobile', async
     const taskbar = page.getByRole('contentinfo')
     const mute = taskbar.getByRole('button', { name: 'Ton stumm' })
     await expect(mute).toBeVisible()
-    await expect.poll(observed).toMatchObject({ starts: 1, stops: 0 })
+    const hasAudio = await page.evaluate(
+      () => typeof AudioContext === 'function',
+    )
+    if (hasAudio) {
+      await expect
+        .poll(async () => (await observed()).resumes)
+        .toBeGreaterThan(0)
+      await expect.poll(observed).toMatchObject({ starts: 1, stops: 0 })
+    } else {
+      await expect(mute).toBeDisabled()
+      await expect(mute).toHaveText('Ton nicht verfügbar')
+    }
     await expect(
       page.getByRole('heading', { name: /Wichteln.exe/ }),
     ).toHaveCount(0)
@@ -179,29 +201,31 @@ test('real participant journey and protected photo on desktop and mobile', async
       path: directory + '/03-retro-desktop.png',
       animations: 'disabled',
     })
-    await mute.click()
-    await expect.poll(observed).toMatchObject({ starts: 1, stops: 1 })
-    expect(
-      await page.evaluate(() => localStorage.getItem('friedlwichteln-sound')),
-    ).toBe('muted')
-    await mute.click()
-    await expect.poll(observed).toMatchObject({ starts: 2, stops: 1 })
-    await page.evaluate(() => {
-      Object.defineProperty(document, 'hidden', {
-        configurable: true,
-        value: true,
+    if (hasAudio) {
+      await mute.click()
+      await expect.poll(observed).toMatchObject({ starts: 1, stops: 1 })
+      expect(
+        await page.evaluate(() => localStorage.getItem('friedlwichteln-sound')),
+      ).toBe('muted')
+      await mute.click()
+      await expect.poll(observed).toMatchObject({ starts: 2, stops: 1 })
+      await page.evaluate(() => {
+        Object.defineProperty(document, 'hidden', {
+          configurable: true,
+          value: true,
+        })
+        document.dispatchEvent(new Event('visibilitychange'))
       })
-      document.dispatchEvent(new Event('visibilitychange'))
-    })
-    await expect.poll(observed).toMatchObject({ starts: 2, stops: 2 })
-    await page.evaluate(() => {
-      Object.defineProperty(document, 'hidden', {
-        configurable: true,
-        value: false,
+      await expect.poll(observed).toMatchObject({ starts: 2, stops: 2 })
+      await page.evaluate(() => {
+        Object.defineProperty(document, 'hidden', {
+          configurable: true,
+          value: false,
+        })
+        document.dispatchEvent(new Event('visibilitychange'))
       })
-      document.dispatchEvent(new Event('visibilitychange'))
-    })
-    await expect.poll(observed).toMatchObject({ starts: 3, stops: 2 })
+      await expect.poll(observed).toMatchObject({ starts: 3, stops: 2 })
+    }
     await page
       .getByRole('main')
       .getByRole('button', { name: 'Wichteln.exe' })

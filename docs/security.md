@@ -19,3 +19,21 @@
 - The runtime image removes the Prisma CLI and its advisory-affected configuration dependencies after installation. Prisma generation and migrations run in build or maintenance environments. The CLI remains on Prisma 6 and uses a scoped Effect security override until a Prisma upgrade is reviewed.
 - Wichtelverwaltung.exe relies on the HttpOnly session cookie. It does not store passwords or sessions in browser storage. Invitation links are held only in the open result dialog and are discarded on dismissal, event change, reload or logout.
 - Administrator event details expose photo availability and reveal timestamps. Photo previews use a local object URL before upload and revoke it when the preview changes or closes. There is no administrator photo download endpoint.
+
+## WIC-008 review
+
+The application administrator API returns participant and event management data, reveal timestamps and aggregate counts. No administrator endpoint returns giver-to-recipient mappings. Infrastructure operators with direct database access can inspect stored assignments and must be treated as trusted.
+
+Participant own-photo access is available with a valid invitation. Recipient-photo access requires a recorded reveal and resolves the recipient from the assignment. Both use a token-scoped event transaction and private delivery. A closed event or rotated invitation denies subsequent requests. Tests verify both photo boundaries, event lifecycle, retries and stable reveal timestamps.
+
+Event row locks serialize membership changes, draws, reveals, token rotation and photo operations within the event. PostgreSQL constraints enforce unique givers and recipients, prevent self-assignment and prevent cross-event references. A process crash between database and filesystem operations can leave an orphaned photo. Review files against database references during maintenance.
+
+The review also covered Zod validation, parameterized Prisma operations, React text rendering, invitation fragments, cookie and Origin handling, generic error logging, image decode bounds, Docker network isolation and volume permissions. WIC-008 excluded nested local env files from the Docker context and separated database readiness from liveness. Remaining operational considerations include shared process rate limits, credential handling on operator machines and sensitive backups.
+
+## Dependency audit
+
+Full and production-only npm audits each reported three high entries for one underlying advisory, [GHSA-ggr8-5vv4-36mx / CVE-2026-40345](https://github.com/advisories/GHSA-ggr8-5vv4-36mx). The affected package is `deepmerge-ts@7.1.5`, reached through `prisma@6.19.3 → @prisma/config@6.19.3`. Both parents are reported as affected. The production-only npm tree retains the path through the optional Prisma Client peer. Recursive merging of attacker-controlled input can exhaust the stack. Requests do not invoke the Prisma CLI configuration loader. Restrict CI and migration tooling to trusted configuration.
+
+The Linux serving image was inspected and contains Prisma Client without `prisma`, `@prisma/config` or `deepmerge-ts`. Version 8 fixes the underlying package, but Prisma 6.19.3 pins the dependency. Keep the CLI outside the serving image and review a supported Prisma major upgrade separately. The pre-existing scoped Effect override resolves to 3.22.6.
+
+Updating Vitest to 4.1.12 cleared the Vitest and Tinypool findings in the full audit. The original findings were [GHSA-82fw-gwwq-j7x9](https://github.com/advisories/GHSA-82fw-gwwq-j7x9), [GHSA-qxg6-89mg-rqv8](https://github.com/advisories/GHSA-qxg6-89mg-rqv8), [GHSA-5gmw-xhrv-c9v3](https://github.com/advisories/GHSA-5gmw-xhrv-c9v3) and [GHSA-85c8-ppgw-ccpr](https://github.com/advisories/GHSA-85c8-ppgw-ccpr).

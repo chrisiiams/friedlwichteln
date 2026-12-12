@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import {
   unavailable,
   type Participant,
@@ -35,16 +41,16 @@ export function BootScreen({
   const start = useRef<HTMLButtonElement>(null)
   const busy = useRef(false)
 
-  function begin() {
+  const begin = useCallback(() => {
     if (busy.current) return
     busy.current = Boolean(client)
     activateAudio()
     setError(client ? undefined : invalid ? 'invalid' : 'missing')
     setLines(0)
     setAttempt((previous) => previous + 1)
-  }
+  }, [activateAudio, client, invalid])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (attempt) return
     function keydown(event: KeyboardEvent) {
       if (
@@ -61,11 +67,11 @@ export function BootScreen({
       )
         return
       event.preventDefault()
-      start.current?.click()
+      begin()
     }
     window.addEventListener('keydown', keydown)
     return () => window.removeEventListener('keydown', keydown)
-  }, [attempt])
+  }, [attempt, begin])
 
   useEffect(() => {
     if (!attempt || !client) return

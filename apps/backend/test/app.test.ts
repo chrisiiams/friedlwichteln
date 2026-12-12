@@ -14,9 +14,25 @@ it('serves the shared health contract', async () => {
   expect(healthResponseSchema.parse(response.json())).toEqual({ status: 'ok' })
 })
 
+it('distinguishes liveness from readiness when running without a database', async () => {
+  const instance = createApp()
+  try {
+    expect((await instance.inject('/api/health')).statusCode).toBe(200)
+    expect((await instance.inject('/api/ready')).statusCode).toBe(503)
+  } finally {
+    await instance.close()
+  }
+})
+
 describe('backend environment', () => {
   it('defaults to loopback in local development', () => {
-    expect(readEnvironment({})).toMatchObject({ HOST: '127.0.0.1', PORT: 3001 })
+    expect(
+      readEnvironment({ DATABASE_URL: 'postgresql://db:5432/dev' }),
+    ).toMatchObject({ HOST: '127.0.0.1', PORT: 3001 })
+    expect(() => readEnvironment({})).toThrow('DATABASE_URL')
+    expect(
+      readEnvironment({ NODE_ENV: 'test', DATABASE_URL: '' }).DATABASE_URL,
+    ).toBeUndefined()
   })
 
   it('requires a PostgreSQL URL in production', () => {
@@ -35,9 +51,9 @@ describe('backend environment', () => {
   })
 
   it('reports invalid field names without echoing raw values', () => {
-    expect(() => readEnvironment({ PORT: 'secret-value' })).toThrow(
-      /^Invalid environment variables: PORT$/,
-    )
+    expect(() =>
+      readEnvironment({ NODE_ENV: 'test', PORT: 'secret-value' }),
+    ).toThrow(/^Invalid environment variables: PORT$/)
   })
 
   it('requires a canonical HTTPS origin for production administrator access', () => {

@@ -63,8 +63,11 @@ async function seed(url: string) {
   const db = new PrismaClient({ datasourceUrl: url })
   const events = createEventService(db)
   const photos = createPhotoStore(
-    process.env.PHOTO_STORAGE_DIR?.trim() ||
-      resolve(import.meta.dirname, '../participant-photos'),
+    resolve(
+      import.meta.dirname,
+      '..',
+      process.env.PHOTO_STORAGE_DIR?.trim() || 'participant-photos',
+    ),
   )
   let stage =
     'connecting to local PostgreSQL. Start the database and verify DATABASE_URL'

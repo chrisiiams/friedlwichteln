@@ -12,6 +12,7 @@ export default function AdminApp() {
   const [retry, setRetry] = useState(0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [canRetry, setCanRetry] = useState(false)
   const [title, setTitle] = useState('Anmeldung fehlgeschlagen')
   const loginRequest = useRef<AbortController | null>(null)
   const passwordInput = useRef<HTMLInputElement>(null)
@@ -31,6 +32,7 @@ export default function AdminApp() {
         ) {
           setTitle('Verbindungsfehler')
           setError(messageFor(failure))
+          setCanRetry(!(failure instanceof AdminError) || failure.status >= 500)
         }
       })
       .finally(() => {
@@ -57,7 +59,12 @@ export default function AdminApp() {
       if (!controller.signal.aborted) setEvents(list)
     } catch (failure) {
       if (!controller.signal.aborted) {
-        setTitle('Anmeldung fehlgeschlagen')
+        const connectivity =
+          !(failure instanceof AdminError) || failure.status >= 500
+        setTitle(
+          connectivity ? 'Verbindungsfehler' : 'Anmeldung fehlgeschlagen',
+        )
+        setCanRetry(connectivity)
         setError(messageFor(failure))
       }
     } finally {
@@ -75,6 +82,7 @@ export default function AdminApp() {
           onExpired={() => {
             setEvents(undefined)
             setTitle('Sitzung abgelaufen')
+            setCanRetry(false)
             setError('Bitte melde dich erneut an.')
           }}
         />
@@ -108,15 +116,6 @@ export default function AdminApp() {
                     <RetroButton type="submit" disabled={busy}>
                       {busy ? 'Anmeldung läuft …' : 'Anmelden'}
                     </RetroButton>
-                    <RetroButton
-                      disabled={busy}
-                      onClick={() => {
-                        setChecking(true)
-                        setRetry((value) => value + 1)
-                      }}
-                    >
-                      Sitzung prüfen
-                    </RetroButton>
                   </div>
                 </>
               )}
@@ -127,6 +126,17 @@ export default function AdminApp() {
       {error && (
         <AdminDialog title={title} onClose={() => setError('')}>
           <p role="alert">{error}</p>
+          {canRetry && (
+            <RetroButton
+              onClick={() => {
+                setError('')
+                setChecking(true)
+                setRetry((value) => value + 1)
+              }}
+            >
+              Erneut versuchen
+            </RetroButton>
+          )}
           <RetroButton autoFocus onClick={() => setError('')}>
             OK
           </RetroButton>
