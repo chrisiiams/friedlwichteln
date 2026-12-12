@@ -47,7 +47,13 @@ export const eventSchema = z.object({
 export const eventListSchema = z.array(eventSchema)
 export const eventDetailSchema = eventSchema.extend({
   participants: z.array(
-    z.object({ id: z.uuid(), name: z.string(), hasRevealed: z.boolean() }),
+    z.object({
+      id: z.uuid(),
+      name: z.string(),
+      hasRevealed: z.boolean(),
+      firstRevealedAt: timestamp.nullable(),
+      hasPhoto: z.boolean(),
+    }),
   ),
 })
 export const tokenSchema = z.object({ token: credentialSchema })

@@ -1,10 +1,14 @@
-import { StrictMode } from 'react'
+import { lazy, StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.scss'
-import App from './App.tsx'
+const Application = /^\/admin\/?$/.test(location.pathname)
+  ? lazy(() => import('./admin/AdminApp'))
+  : lazy(() => import('./App'))
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <Suspense>
+      <Application />
+    </Suspense>
   </StrictMode>,
 )

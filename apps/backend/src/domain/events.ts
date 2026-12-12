@@ -128,18 +128,27 @@ export function createEventService(db: PrismaClient) {
           include: {
             participants: {
               orderBy: [{ name: 'asc' }, { id: 'asc' }],
-              select: { id: true, name: true, firstRevealedAt: true },
+              select: {
+                id: true,
+                name: true,
+                firstRevealedAt: true,
+                photoKey: true,
+              },
             },
           },
         })
         const { participants, ...details } = event
         return {
           ...details,
-          participants: participants.map(({ id, name, firstRevealedAt }) => ({
-            id,
-            name,
-            hasRevealed: firstRevealedAt !== null,
-          })),
+          participants: participants.map(
+            ({ id, name, firstRevealedAt, photoKey }) => ({
+              id,
+              name,
+              hasRevealed: firstRevealedAt !== null,
+              firstRevealedAt,
+              hasPhoto: photoKey !== null,
+            }),
+          ),
         }
       })
     },

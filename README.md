@@ -34,6 +34,14 @@ With native PostgreSQL instead, start its Windows service, then use `psql -h 127
 
 Open the printed Chris link in the browser, start the BIOS sequence, launch `Wichteln.exe`, and open the gift. Each run creates a separate drawn event named **Friedlwichteln 1995 – Demo** with eight fictional participants and synthetic portraits. Existing events and invitations are preserved. The seed accepts only a loopback connection to `friedlwichteln_demo` in development. Keep the printed links local and out of Git.
 
+## Open Wichtelverwaltung.exe
+
+Apply the database migrations, generate an administrator password hash locally with `npm run --silent admin:hash-password`, and set the hash as `ADMIN_PASSWORD_HASH` in the same terminal that starts the backend. Open [the administration interface](http://127.0.0.1:5173/admin) on the configured `APP_ORIGIN`. The app uses the server session cookie to restore an active session after a reload.
+
+Create and select an event, add participants and optionally upload photos, then share the invitations as they appear. Link rotation invalidates the previous link. Start the draw after at least two people have been added. The administration view shows progress and first-reveal times. Closing an event disables participant access.
+
+Use process-scoped `TEST_FRONTEND_PORT` and `TEST_BACKEND_PORT` with `npm run test:e2e` to avoid existing development servers. The normal backend port remains 3001. A separate `TEST_DATABASE_URL` is required for the real administrator and participant browser workflows. For a local proxy that still points to an old port, inspect `apps/frontend/.env.development.local` and the shell’s `API_PROXY_TARGET` before restarting Vite.
+
 ## Root scripts
 
 | Command                    | Purpose                                                        |

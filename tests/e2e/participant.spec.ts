@@ -71,6 +71,7 @@ test('boot supports retry, reduced motion, reload and a replacement invitation',
   await mockParticipant(page)
   await page.goto('/#token=' + alice)
   await expect(page).not.toHaveURL(/#token=/)
+  await expect(page.getByRole('button', { name: trigger })).toBeVisible()
   await page.keyboard.press('a')
   await expect(page.getByText('NETWORK ERROR')).toBeVisible()
   await expect(page.getByText('LOGIN SUCCESSFUL')).toHaveCount(0)

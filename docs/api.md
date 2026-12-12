@@ -29,7 +29,9 @@ Configure `ADMIN_PASSWORD_HASH` using the [local password hash command](deployme
 | `POST /api/admin/events/:id/draw`                                     | 200 with the event in `DRAWN`                                                                    |
 | `POST /api/admin/events/:id/close`                                    | 200 with the event in `CLOSED`                                                                   |
 
-Event objects contain `id`, `name`, `status`, `createdAt` and `updatedAt`. Endpoints without a documented body accept an empty request. Membership changes require a draft. Drawing requires a draft with at least two people, and closing requires a drawn event. Administrator event details contain no assignment mappings or token hashes.
+Event objects contain `id`, `name`, `status`, `createdAt` and `updatedAt`. Each participant in administrator event details contains `id`, `name`, `hasRevealed`, nullable ISO timestamp `firstRevealedAt`, and `hasPhoto`. The response excludes storage keys, token hashes and assignment mappings. The administrator frontend checks its existing session with `GET /api/admin/events`.
+
+Endpoints without a documented body accept an empty request. Membership changes require a draft. Drawing requires a draft with at least two people, and closing requires a drawn event.
 
 ## Photographs
 

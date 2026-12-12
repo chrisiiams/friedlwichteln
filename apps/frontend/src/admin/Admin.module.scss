@@ -1,0 +1,274 @@
+@use '../retro' as retro;
+.desktop {
+  min-height: 100dvh;
+  background: retro.$desktop;
+  padding: clamp(8px, 3vw, 36px);
+  display: grid;
+  place-items: start center;
+}
+.login,
+.window,
+.dialog {
+  @include retro.raised;
+  background: retro.$surface;
+  color: #000;
+  width: min(100%, 1120px);
+  min-width: 0;
+  padding: 3px;
+  box-shadow: 5px 5px 0 #004c4c;
+}
+.login {
+  width: min(100%, 460px);
+  place-self: center;
+}
+.titlebar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 4px 7px;
+  background: retro.$active;
+  color: #fff;
+  h1,
+  h2 {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 1rem;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  svg {
+    width: 25px;
+    height: 25px;
+    flex: 0 0 25px;
+  }
+  button {
+    flex-shrink: 0;
+  }
+}
+.loginBody {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  align-items: start;
+  padding: 20px 14px;
+  gap: 10px;
+  svg {
+    width: 56px;
+  }
+}
+.desktop label,
+.dialog label {
+  display: block;
+  font-size: 0.88rem;
+  font-weight: bold;
+  margin-bottom: 4px;
+}
+.desktop input,
+.desktop select,
+.dialog input {
+  @include retro.sunken;
+  border-radius: 0;
+  background: white;
+  color: black;
+  font: inherit;
+  padding: 6px 8px;
+  min-height: 40px;
+  width: 100%;
+  min-width: 0;
+}
+.actions,
+.toolbar,
+.inlineForm,
+.sectionFooter {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.actions {
+  margin-top: 12px;
+}
+.toolbar {
+  padding: 12px;
+  select {
+    width: min(100%, 410px);
+    flex: 1 1 200px;
+  }
+  label {
+    align-self: center;
+  }
+}
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 0 10px;
+  button {
+    @include retro.button;
+    padding-inline: clamp(6px, 2vw, 14px);
+    min-height: 38px;
+    &[aria-selected='true'] {
+      background: #e6e6e6;
+      font-weight: bold;
+      border-bottom-color: #e6e6e6;
+    }
+  }
+}
+.panel {
+  @include retro.raised;
+  margin: 0 4px 4px;
+  padding: clamp(9px, 2vw, 18px);
+  min-height: 230px;
+  h2 {
+    font-size: 1.15rem;
+    margin: 0 0 12px;
+  }
+  p {
+    line-height: 1.45;
+  }
+}
+.inlineForm {
+  margin-bottom: 14px;
+  > div {
+    flex: 0 1 310px;
+  }
+}
+.tableFrame {
+  @include retro.sunken;
+  overflow-x: auto;
+  background: #fff;
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.89rem;
+    text-align: left;
+  }
+  th,
+  td {
+    padding: 5px 8px;
+    border-bottom: 1px solid #d5d5d5;
+    overflow-wrap: anywhere;
+  }
+  thead th {
+    background: #ddd;
+    border-right: 1px solid #999;
+    white-space: nowrap;
+  }
+  tbody th {
+    min-width: 100px;
+  }
+  p {
+    margin: 8px;
+  }
+  .selected {
+    background: #e5e5fb;
+  }
+}
+.scrollHint {
+  display: none;
+}
+.rowActions {
+  min-width: 185px;
+  button {
+    margin: 1px 3px 1px 0;
+  }
+}
+.sectionFooter {
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 12px;
+}
+.invitationList {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  li {
+    border-top: 1px solid #888;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 0;
+  }
+  span {
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+  button {
+    flex-shrink: 0;
+  }
+}
+.summary {
+  @include retro.sunken;
+  background: #e4e4e4;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+  margin: 0 0 14px;
+  padding: 8px;
+  gap: 8px;
+  dt {
+    font-size: 0.85rem;
+  }
+  dd {
+    margin: 4px 0 0;
+    font-weight: bold;
+  }
+}
+.status {
+  @include retro.sunken;
+  margin: 4px;
+  padding: 5px 8px;
+  min-height: 27px;
+  font-size: 0.85rem;
+}
+.dialog {
+  width: min(calc(100% - 24px), 480px);
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  &::backdrop {
+    background: #001e22a8;
+  }
+}
+.dialogBody {
+  padding: 12px;
+  p {
+    margin: 0 0 11px;
+    line-height: 1.45;
+  }
+  input + p {
+    margin-top: 8px;
+  }
+}
+.preview {
+  @include retro.sunken;
+  display: block;
+  background: #eee;
+  margin: 10px auto;
+  width: min(100%, 250px);
+  height: 165px;
+  padding: 4px;
+  object-fit: contain;
+}
+@media (min-width: 780px) {
+  .window button {
+    min-height: 31px;
+  }
+}
+@media (max-width: 600px) {
+  .scrollHint {
+    display: block;
+    font-size: 0.82rem;
+    margin-bottom: 5px;
+  }
+  .participantTable tbody th {
+    position: sticky;
+    left: 0;
+    background: #fff;
+    box-shadow: 1px 0 #b0b0b0;
+  }
+  .participantTable table {
+    min-width: 690px;
+  }
+}

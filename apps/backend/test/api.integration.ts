@@ -390,8 +390,20 @@ it('manages the lifecycle over HTTP and excludes mappings and sensitive Prisma f
     createdAt: expect.any(String),
     updatedAt: expect.any(String),
     participants: [
-      { id: alex.participant.id, name: 'Alex', hasRevealed: false },
-      { id: robin.participant.id, name: 'Robin', hasRevealed: false },
+      {
+        id: alex.participant.id,
+        name: 'Alex',
+        hasRevealed: false,
+        firstRevealedAt: null,
+        hasPhoto: false,
+      },
+      {
+        id: robin.participant.id,
+        name: 'Robin',
+        hasRevealed: false,
+        firstRevealedAt: null,
+        hasPhoto: false,
+      },
     ],
   })
   const list = await app.inject({ url: '/api/admin/events', headers })

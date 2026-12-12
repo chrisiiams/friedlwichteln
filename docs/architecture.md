@@ -14,6 +14,8 @@ Fastify registers the participant and administrator API when the backend has a d
 
 The shared workspace emits JavaScript and declaration files consumed by the application workspaces. Root scripts compile it before starting or verifying the applications.
 
+The `/admin` path loads Wichtelverwaltung.exe independently of the participant boot sequence. It uses the same retro styling, a typed administrator client and the current session cookie. Event details expose photograph availability and first-reveal timestamps without selecting assignments. The interface refreshes backend state after mutations.
+
 The browser reads and removes the invitation fragment, then retains the token in tab-scoped session storage. Boot separates decorative terminal output from the actual identity request. After login, the desktop owns the window and reveal state. Polling stops when the document is hidden or the invitation becomes unavailable.
 
 The retro components share SCSS tokens and bevel mixins. The gift, tree and fallback avatar are original SVG pixel art, and typography uses local system fonts. The soundtrack is an original two-voice Web Audio arrangement of the chorus of James Lord Pierpont’s 1857 public-domain composition. See [the original sheet music](https://www.loc.gov/item/2023812429/).

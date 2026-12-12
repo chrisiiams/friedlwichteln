@@ -2,7 +2,16 @@ import { defineConfig, devices } from '@playwright/test'
 import { randomBytes, scryptSync } from 'node:crypto'
 import { resolve } from 'node:path'
 
-const baseURL = 'http://127.0.0.1:5173'
+function testPort(value: string | undefined, fallback: number) {
+  const port = value === undefined ? fallback : Number(value)
+  if (!Number.isInteger(port) || port < 1024 || port > 65535)
+    throw new Error('Invalid test port')
+  return port
+}
+
+const frontendPort = testPort(process.env.TEST_FRONTEND_PORT, 5173)
+const backendPort = testPort(process.env.TEST_BACKEND_PORT, 3001)
+const baseURL = 'http://127.0.0.1:' + frontendPort
 const testDatabase = process.env.TEST_DATABASE_URL
 if (testDatabase && new URL(testDatabase).pathname !== '/friedlwichteln_test') {
   throw new Error('Use a dedicated friedlwichteln_test database')
@@ -22,12 +31,15 @@ export default defineConfig({
   use: { baseURL },
   projects: [{ name: 'chromium-mobile', use: { ...devices['Pixel 7'] } }],
   webServer: {
-    command: 'npm run dev',
+    command:
+      frontendPort === 5173
+        ? 'npm run dev'
+        : `npm run db:generate && npm run build -w @friedlwichteln/shared && concurrently -k "npm run dev:backend" "npm run dev -w @friedlwichteln/frontend -- --port ${frontendPort}"`,
     url: `${baseURL}/api/health`,
     env: {
       HOST: '127.0.0.1',
-      PORT: '3001',
-      API_PROXY_TARGET: 'http://127.0.0.1:3001',
+      PORT: String(backendPort),
+      API_PROXY_TARGET: 'http://127.0.0.1:' + backendPort,
       ...(testDatabase && key
         ? {
             DATABASE_URL: testDatabase,

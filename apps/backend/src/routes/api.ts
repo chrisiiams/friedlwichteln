@@ -205,7 +205,15 @@ export function registerApi(app: FastifyInstance, options: ApiOptions) {
         })
         management.get('/events/:id', async (request) => {
           const { id } = readRequest(eventParamsSchema, request.params)
-          return eventDetailSchema.parse(timestamps(await events.getEvent(id)))
+          const event = await events.getEvent(id)
+          return eventDetailSchema.parse({
+            ...timestamps(event),
+            participants: event.participants.map((participant) => ({
+              ...participant,
+              firstRevealedAt:
+                participant.firstRevealedAt?.toISOString() ?? null,
+            })),
+          })
         })
         management.post('/events/:id/participants', async (request, reply) => {
           const { id } = readRequest(eventParamsSchema, request.params)
