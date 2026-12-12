@@ -11,6 +11,7 @@ participant-photos/
 .env.*
 !.env.example
 !.env.development.example
+!.env.production.example
 backups/
 *.dump
 *.sql.gz
@@ -19,3 +20,5 @@ backups/
 .vscode/
 .idea/
 .DS_Store
+/state/
+/docker-auth/

@@ -8,7 +8,7 @@
 | `infrastructure/caddy` | HTTPS, static frontend files and forwarding of `/api`                              |
 | `tests/e2e`            | Mobile Chromium test for the browser-to-API path                                   |
 
-The frontend uses relative API URLs. Vite proxies `/api` to Fastify on port 3001 during development. In production Caddy serves the compiled Vite assets and passes the original `/api` path to Fastify. `GET /api/health` returns `{"status":"ok"}` as a process liveness check. Compose checks PostgreSQL separately using `pg_isready`.
+The frontend uses relative API URLs. Vite proxies `/api` to Fastify on port 3001 during development. In production Caddy serves the compiled Vite assets and passes the original `/api` path to Fastify. `GET /api/health` returns `{"status":"ok"}` as a process liveness check. Compose checks PostgreSQL separately using `pg_isready`. Production also checks the backend through `/api/ready`. The VPS pulls release digests for the serving backend, gateway and one-shot Prisma migration image. The migration service starts only when explicitly invoked and connects through the internal database network.
 
 Fastify verifies PostgreSQL connectivity and the application schema before listening. Compose uses the separate readiness endpoint, which probes the live connection and coalesces overlapping checks. The explicitly isolated test process can expose liveness without a database. Route handlers validate inputs and serialize allowlisted response fields with shared Zod contracts. The event service owns authorization-by-invitation, event lifecycle and reveal persistence. See the [API reference](api.md).
 

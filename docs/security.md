@@ -37,3 +37,9 @@ Full and production-only npm audits each reported three high entries for one und
 The Linux serving image was inspected and contains Prisma Client without `prisma`, `@prisma/config` or `deepmerge-ts`. Version 8 fixes the underlying package, but Prisma 6.19.3 pins the dependency. Keep the CLI outside the serving image and review a supported Prisma major upgrade separately. The pre-existing scoped Effect override resolves to 3.22.6.
 
 Updating Vitest to 4.1.12 cleared the Vitest and Tinypool findings in the full audit. The original findings were [GHSA-82fw-gwwq-j7x9](https://github.com/advisories/GHSA-82fw-gwwq-j7x9), [GHSA-qxg6-89mg-rqv8](https://github.com/advisories/GHSA-qxg6-89mg-rqv8), [GHSA-5gmw-xhrv-c9v3](https://github.com/advisories/GHSA-5gmw-xhrv-c9v3) and [GHSA-85c8-ppgw-ccpr](https://github.com/advisories/GHSA-85c8-ppgw-ccpr).
+
+## Release and migration trust
+
+The WIC-009A migration image contains the advisory-affected Prisma configuration chain. It runs only when explicitly invoked, as the Node user, with access to the private database network and no published ports. The recursive merge advisory requires attacker-controlled configuration input. Production migrations use the trusted image and migration files from a CI-verified main-branch commit. Keep the migration image out of persistent serving workloads.
+
+The deployment workflow validates the release artifact and uses a pinned SSH host key. The dedicated key invokes one root-owned wrapper through a zero-argument sudo rule. The wrapper validates image digest references and OCI labels. Protect repository write access, package publishing permissions and the automation key as privileged deployment capabilities. VPS operators retain responsibility for schema compatibility and manual recovery.

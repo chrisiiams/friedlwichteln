@@ -21,6 +21,15 @@ RUN npm run db:generate && npm run build -w @friedlwichteln/shared
 FROM dev AS build
 RUN npm run build
 
+FROM node-base AS migration
+COPY --chown=node:node package.json package-lock.json ./
+COPY --chown=node:node apps/backend/package.json apps/backend/
+COPY --chown=node:node apps/frontend/package.json apps/frontend/
+COPY --chown=node:node packages/shared/package.json packages/shared/
+RUN npm ci --omit=dev && test -x node_modules/.bin/prisma
+COPY --chown=node:node apps/backend/prisma apps/backend/prisma
+CMD ["npm", "run", "db:migrate"]
+
 FROM node-base AS backend
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3001
 COPY --chown=node:node package.json package-lock.json ./

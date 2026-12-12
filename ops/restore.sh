@@ -9,7 +9,8 @@ if [[ $# != 2 || ! $1 =~ ^friedlwichteln-restore-[a-z0-9]+$ || ! -d $2 ]]; then
 fi
 project=$1
 backup=$2
-unset DATABASE_URL POSTGRES_PASSWORD ADMIN_PASSWORD_HASH BACKEND_IMAGE GATEWAY_IMAGE
+unset DATABASE_URL POSTGRES_PASSWORD ADMIN_PASSWORD_HASH
+source ops/release-manifest.sh
 # Integrity, not authenticity. Use only a trusted backup.
 (
   cd -- "$backup"
@@ -37,9 +38,9 @@ for volume in db-data participant-photos caddy-data caddy-config; do
   fi
 done
 # Start only services without published ports from the archived Compose definition.
-# Execute from the matching source checkout so the configured backend image can be built if necessary.
+load_release_images "$backup/release.json" "${RELEASE_IMAGE_PREFIX:-ghcr.io/chrisiiams/friedlwichteln}"
 compose=(docker compose --project-directory "$PWD" --env-file "$backup/deployment.env" -p "$project" -f "$backup/compose.prod.yaml")
-"${compose[@]}" up -d --wait db
+"${compose[@]}" up -d --no-build --wait db
 "${compose[@]}" exec -T db sh -ec 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --no-acl --exit-on-error --single-transaction' < "$backup/database.dump"
 "${compose[@]}" run --rm --no-deps -T --entrypoint tar backend -C /app/participant-photos -xzf - --no-same-owner < "$backup/photos.tar.gz"
 echo "Restore completed in $project. Start its backend for verification. The gateway is stopped."

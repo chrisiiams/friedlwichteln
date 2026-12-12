@@ -1,0 +1,4 @@
+[Service]
+EnvironmentFile=/etc/friedlwichteln/restic.env
+ExecStartPost=/usr/bin/restic backup --exclude .pending-* /opt/apps/friedlwichteln/backups
+ExecStartPost=/usr/bin/restic forget --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --prune

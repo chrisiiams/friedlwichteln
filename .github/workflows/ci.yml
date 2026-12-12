@@ -26,6 +26,9 @@ jobs:
     env:
       DATABASE_URL: postgresql://ci@localhost:5432/ci
       POSTGRES_PASSWORD: ci-config-only
+      BACKEND_IMAGE: friedlwichteln-backend:local
+      GATEWAY_IMAGE: friedlwichteln-gateway:local
+      MIGRATION_IMAGE: friedlwichteln-migration:local
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -49,7 +52,8 @@ jobs:
       - run: npm run build
       - run: docker compose -f compose.dev.yaml config --quiet
       - run: docker compose -f compose.prod.yaml config --quiet
-      - run: docker compose -f compose.prod.yaml build
+      - run: docker compose -f compose.prod.yaml -f compose.rehearsal.yaml --profile maintenance build
+      - run: docker run --rm --network host -e DATABASE_URL=postgresql://ci:ci-test-only@127.0.0.1:5433/friedlwichteln_test friedlwichteln-migration:local
       - run: docker run --rm friedlwichteln-gateway:local caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
       - run: docker compose -f compose.dev.yaml up -d --wait db
       - run: docker compose -f compose.dev.yaml run --build --rm --no-deps backend npm run db:migrate

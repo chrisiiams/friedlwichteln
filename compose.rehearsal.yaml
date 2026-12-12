@@ -1,0 +1,13 @@
+services:
+  backend:
+    build:
+      context: .
+      target: backend
+  gateway:
+    build:
+      context: .
+      target: gateway
+  migration:
+    build:
+      context: .
+      target: migration

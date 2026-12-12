@@ -1,0 +1,10 @@
+[Unit]
+Description=Friedlwichteln consistent database and photo backup
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+UMask=0077
+Environment=DOCKER_CONFIG=/opt/apps/friedlwichteln/docker-auth
+ExecStart=/bin/bash /opt/apps/friedlwichteln/ops/deploy.sh backup

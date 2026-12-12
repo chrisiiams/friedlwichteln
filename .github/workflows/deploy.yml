@@ -1,0 +1,93 @@
+name: Deploy production
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_run_id:
+        description: Successful Release workflow run ID
+        required: true
+        type: string
+      confirmation:
+        description: Type DEPLOY to authorize production deployment
+        required: true
+        type: string
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: friedlwichteln-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: >-
+      github.repository == 'chrisiiams/friedlwichteln' &&
+      github.ref == 'refs/heads/main' && inputs.confirmation == 'DEPLOY'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    environment: production
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - name: Download and verify the selected release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_RUN_ID: ${{ inputs.release_run_id }}
+        run: |
+          [[ $RELEASE_RUN_ID =~ ^[0-9]+$ ]]
+          endpoint="repos/$GITHUB_REPOSITORY/actions"
+          workflow_id=$(gh api "$endpoint/workflows/release.yml" --jq .id)
+          run=$(gh api "$endpoint/runs/$RELEASE_RUN_ID")
+          run_sha=$(jq -er --argjson workflow "$workflow_id" --arg repo "$GITHUB_REPOSITORY" '
+            select(.workflow_id == $workflow and .status == "completed" and
+              .conclusion == "success" and .head_branch == "main" and
+              .head_repository.full_name == $repo and
+              (.event == "workflow_run" or .event == "workflow_dispatch")) | .head_sha
+          ' <<< "$run")
+          attempt=$(jq -er '.run_attempt' <<< "$run")
+          artifact=$(gh api "$endpoint/runs/$RELEASE_RUN_ID/artifacts?per_page=100" |
+            jq -ce --arg name "release-manifest-$attempt" '
+              [.artifacts[] | select(.name == $name and .expired == false)] |
+              select(length == 1) | .[0] | select(.size_in_bytes <= 16384)
+            ')
+          artifact_id=$(jq -er '.id' <<< "$artifact")
+          digest=$(jq -er '.digest | select(test("^sha256:[a-f0-9]{64}$"))' <<< "$artifact")
+          gh api "$endpoint/artifacts/$artifact_id/zip" > "$RUNNER_TEMP/release.zip"
+          printf '%s  %s\n' "${digest#sha256:}" "$RUNNER_TEMP/release.zip" | sha256sum --check --status
+          test "$(unzip -Z -1 "$RUNNER_TEMP/release.zip")" = release.json
+          unzip -p "$RUNNER_TEMP/release.zip" release.json | head -c 8193 > "$RUNNER_TEMP/release.json"
+          test "$(wc -c < "$RUNNER_TEMP/release.json")" -le 8192
+          source ops/release-manifest.sh
+          release_images "$RUNNER_TEMP/release.json" ghcr.io/chrisiiams/friedlwichteln > /dev/null
+          sha=$(jq -er '.commit' "$RUNNER_TEMP/release.json")
+          if [[ $(jq -r '.event' <<< "$run") == workflow_dispatch ]]; then
+            test "$run_sha" = "$sha"
+          fi
+          bash ops/verify-ci.sh "$sha"
+      - name: Deploy over pinned SSH
+        env:
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          [[ $DEPLOY_HOST =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]+$ ]]
+          test -n "$DEPLOY_SSH_KEY"
+          test -n "$DEPLOY_KNOWN_HOSTS"
+          umask 077
+          ssh_dir=$(mktemp -d)
+          trap 'rm -rf -- "$ssh_dir"' EXIT
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          unset DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS
+          ssh -T -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=15 \
+            -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null \
+            -o "UserKnownHostsFile=$ssh_dir/known_hosts" -i "$ssh_dir/key" \
+            "ghostkid@$DEPLOY_HOST" < "$RUNNER_TEMP/release.json"

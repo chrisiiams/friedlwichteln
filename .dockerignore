@@ -13,3 +13,6 @@ test-results
 **/*.dump
 **/*.sql.gz
 **/*.tar.gz
+
+state
+docker-auth

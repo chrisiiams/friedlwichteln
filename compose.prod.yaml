@@ -2,8 +2,13 @@ name: friedlwichteln
 
 services:
   db:
-    image: postgres:17-alpine
+    image: postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
     restart: unless-stopped
+    logging:
+      driver: local
+      options:
+        max-size: '10m'
+        max-file: '3'
     environment:
       POSTGRES_DB: friedlwichteln
       POSTGRES_USER: friedlwichteln
@@ -22,11 +27,14 @@ services:
       retries: 10
 
   backend:
-    image: ${BACKEND_IMAGE:-friedlwichteln-backend:local}
-    build:
-      context: .
-      target: backend
+    image: ${BACKEND_IMAGE:?Supply the release backend image}
+    platform: linux/amd64
     restart: unless-stopped
+    logging:
+      driver: local
+      options:
+        max-size: '10m'
+        max-file: '3'
     environment:
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
       ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:-}
@@ -50,12 +58,29 @@ services:
       timeout: 5s
       retries: 10
 
+  migration:
+    image: ${MIGRATION_IMAGE:?Supply the release migration image}
+    platform: linux/amd64
+    profiles: [maintenance]
+    restart: 'no'
+    logging:
+      driver: local
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
+    networks: [database]
+    depends_on:
+      db:
+        condition: service_healthy
+
   gateway:
-    image: ${GATEWAY_IMAGE:-friedlwichteln-gateway:local}
-    build:
-      context: .
-      target: gateway
+    image: ${GATEWAY_IMAGE:?Supply the release gateway image}
+    platform: linux/amd64
     restart: unless-stopped
+    logging:
+      driver: local
+      options:
+        max-size: '10m'
+        max-file: '3'
     networks: [edge]
     ports:
       - '80:80'

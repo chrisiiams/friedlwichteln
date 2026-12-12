@@ -1,0 +1,1 @@
+ghostkid ALL=(root) NOPASSWD: /usr/local/sbin/friedlwichteln-ssh-deploy ""
