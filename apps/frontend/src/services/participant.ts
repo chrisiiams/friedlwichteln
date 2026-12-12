@@ -48,6 +48,19 @@ export function participantClient(token: string) {
     }
     return response
   }
+  async function photo(
+    path: 'recipient-photo' | 'me/photo',
+    signal: AbortSignal,
+  ) {
+    const response = await request(path, signal)
+    if (
+      response.headers.get('content-type')?.split(';')[0] !==
+      recipientPhotoContentType
+    ) {
+      throw new ParticipantError(502, 'INVALID_PHOTO_RESPONSE')
+    }
+    return response.blob()
+  }
   return {
     me: async (signal: AbortSignal) =>
       participantMeSchema.parse(await (await request('me', signal)).json()),
@@ -57,16 +70,8 @@ export function participantClient(token: string) {
       revealSchema.parse(
         await (await request('reveal', signal, 'POST')).json(),
       ),
-    photo: async (signal: AbortSignal) => {
-      const response = await request('recipient-photo', signal)
-      if (
-        response.headers.get('content-type')?.split(';')[0] !==
-        recipientPhotoContentType
-      ) {
-        throw new ParticipantError(502, 'INVALID_PHOTO_RESPONSE')
-      }
-      return response.blob()
-    },
+    ownPhoto: (signal: AbortSignal) => photo('me/photo', signal),
+    photo: (signal: AbortSignal) => photo('recipient-photo', signal),
   }
 }
 export type ParticipantClient = ReturnType<typeof participantClient>

@@ -120,19 +120,23 @@ test('draft, retry, repeat reveal, fallback, taskbar and hidden polling', async 
   await shortcut.focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { name: title })).toBeVisible()
+  await expect(page.getByText('Status: Angemeldet')).toBeVisible()
+  await expect(
+    page.getByRole('img', { name: 'Eigenes Profilfoto' }),
+  ).toHaveCount(0)
   const task = page
     .getByRole('contentinfo')
     .getByRole('button', { name: 'Wichteln.exe' })
   await expect(task).toHaveAttribute('aria-pressed', 'true')
   await expect(
-    page.getByRole('button', { name: 'Geschenk öffnen' }),
+    page.getByRole('button', { name: 'Jetzt ziehen' }),
   ).toBeDisabled()
   mock.setState('DRAWN')
   await page.getByRole('button', { name: 'Eventstatus aktualisieren' }).click()
-  await page.getByRole('button', { name: 'Geschenk öffnen' }).click()
+  await page.getByRole('button', { name: 'Jetzt ziehen' }).click()
   await expect(page.getByText(/Los konnte nicht geöffnet/)).toBeVisible()
   await page
-    .getByRole('button', { name: 'Geschenk öffnen' })
+    .getByRole('button', { name: 'Jetzt ziehen' })
     .evaluate((button: HTMLButtonElement) => {
       button.click()
       button.click()
@@ -147,7 +151,7 @@ test('draft, retry, repeat reveal, fallback, taskbar and hidden polling', async 
   await expect(task).toHaveAttribute('aria-pressed', 'false')
   await shortcut.tap()
   await expect(
-    page.getByRole('button', { name: 'Los erneut ansehen' }),
+    page.getByRole('button', { name: 'Ergebnis anzeigen' }),
   ).toBeVisible()
   await expect(
     page.getByText('1 von 2 Wichteln haben ihr Los bereits geöffnet.'),
@@ -289,7 +293,7 @@ test('switching invitations aborts a pending protected photograph request', asyn
       .getByRole('main')
       .getByRole('button', { name: 'Wichteln.exe' })
       .tap()
-    await page.getByRole('button', { name: 'Geschenk öffnen' }).click()
+    await page.getByRole('button', { name: 'Jetzt ziehen' }).click()
     await expect(
       page.getByRole('dialog').getByText('Old recipient'),
     ).toBeVisible()

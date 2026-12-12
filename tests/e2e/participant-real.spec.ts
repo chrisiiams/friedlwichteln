@@ -209,11 +209,18 @@ test('real participant journey and protected photo on desktop and mobile', async
     await expect(
       page.getByText('0 von 2 Wichteln haben ihr Los bereits geöffnet.'),
     ).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Alex' })).toBeVisible()
+    await expect(
+      page.getByRole('img', { name: 'Eigenes Profilfoto' }),
+    ).toBeVisible()
+    await expect(
+      page.getByText('Wen wirst du dieses Jahr bewichteln?'),
+    ).toBeVisible()
     await page.screenshot({
       path: directory + '/04-wichteln-app.png',
       animations: 'disabled',
     })
-    await page.getByRole('button', { name: 'Geschenk öffnen' }).click()
+    await page.getByRole('button', { name: 'Jetzt ziehen' }).click()
     const dialog = page.getByRole('dialog')
     await expect(dialog.getByText('Robin')).toBeVisible()
     const image = dialog.getByRole('img')
@@ -226,7 +233,7 @@ test('real participant journey and protected photo on desktop and mobile', async
       animations: 'disabled',
     })
     await dialog.getByRole('button', { name: 'OK' }).click()
-    await expect.poll(observed).toMatchObject({ urls: 1, revoked: 1 })
+    await expect.poll(observed).toMatchObject({ urls: 2, revoked: 1 })
     await expect(
       page.getByText('1 von 2 Wichteln haben ihr Los bereits geöffnet.'),
     ).toBeVisible()
@@ -243,8 +250,18 @@ test('real participant journey and protected photo on desktop and mobile', async
       .getByRole('main')
       .getByRole('button', { name: 'Wichteln.exe' })
       .tap()
-    await expect(phone.getByText('Frohes Wichteln, Robin!')).toBeVisible()
-    await phone.getByRole('button', { name: 'Geschenk öffnen' }).tap()
+    await expect(
+      phone.getByText('Willkommen beim Friedlwichteln!'),
+    ).toBeVisible()
+    await expect(phone.getByRole('heading', { name: 'Robin' })).toBeVisible()
+    await expect(
+      phone.getByRole('img', { name: 'Eigenes Profilfoto' }),
+    ).toBeVisible()
+    await phone.screenshot({
+      path: directory + '/07-mobile-profile.png',
+      animations: 'disabled',
+    })
+    await phone.getByRole('button', { name: 'Jetzt ziehen' }).tap()
     await expect(phone.getByRole('dialog').getByText('Alex')).toBeVisible()
     const phoneImage = phone.getByRole('dialog').getByRole('img')
     await expect
@@ -259,6 +276,26 @@ test('real participant journey and protected photo on desktop and mobile', async
     expect(
       await phone.evaluate(() => document.documentElement.scrollWidth),
     ).toBe(360)
+
+    await page.evaluate((token) => {
+      location.hash = 'token=' + token
+    }, robin.token)
+    await expect(
+      page.getByRole('img', { name: 'Eigenes Profilfoto' }),
+    ).toHaveCount(0)
+    await expect.poll(observed).toMatchObject({ urls: 2, revoked: 2 })
+    await page
+      .getByRole('button', { name: 'Press any key to continue...' })
+      .click()
+    await page
+      .getByRole('main')
+      .getByRole('button', { name: 'Wichteln.exe' })
+      .click()
+    await expect(page.getByRole('heading', { name: 'Robin' })).toBeVisible()
+    await expect(
+      page.getByRole('img', { name: 'Eigenes Profilfoto' }),
+    ).toBeVisible()
+    await expect.poll(observed).toMatchObject({ urls: 3, revoked: 2 })
   } finally {
     await desktop.close()
     await mobile.close()

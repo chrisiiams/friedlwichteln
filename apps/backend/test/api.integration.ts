@@ -580,3 +580,59 @@ it('keeps disk and database in sync when replacing and deleting concurrently', a
     row.photoKey ? 200 : 404,
   )
 })
+
+it('serves only the bearer participant photo before reveal and blocks closed events', async () => {
+  const event = await events.createEvent('Synthetic profile event')
+  eventIds.push(event.id)
+  const alex = await events.addParticipant(event.id, 'Alex')
+  const robin = await events.addParticipant(event.id, 'Robin')
+  const { cookie } = await login()
+  const path = `/api/admin/events/${event.id}/participants/${alex.participant.id}/photo`
+  const fixture = await sharp({
+    create: { width: 43, height: 32, channels: 3, background: '#146080' },
+  })
+    .png()
+    .toBuffer()
+  expect(
+    (await photoUpload(path, fixture, { origin, cookie })).statusCode,
+  ).toBe(204)
+
+  expect(
+    (await app.inject({ url: '/api/participant/me/photo' })).statusCode,
+  ).toBe(401)
+  expect((await participant('me/photo', 'x'.repeat(43))).statusCode).toBe(401)
+  expect((await participant('me/photo', robin.token)).statusCode).toBe(404)
+  expect(
+    (
+      await participant(
+        'me/photo?participantId=' + alex.participant.id,
+        robin.token,
+      )
+    ).statusCode,
+  ).toBe(400)
+
+  const photo = await participant('me/photo', alex.token)
+  expect(photo.statusCode).toBe(200)
+  expect(photo.headers).toMatchObject({
+    'content-type': 'image/webp',
+    'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff',
+  })
+  expect(await sharp(photo.rawPayload).metadata()).toMatchObject({
+    width: 43,
+    height: 32,
+  })
+  await events.drawEvent(event.id)
+  expect((await participant('me/photo', alex.token)).statusCode).toBe(200)
+  expect((await participant('recipient-photo', robin.token)).statusCode).toBe(
+    409,
+  )
+  expect((await participant('me', alex.token)).json().hasRevealed).toBe(false)
+  const rotated = await events.rotateInvitationToken(
+    event.id,
+    alex.participant.id,
+  )
+  expect((await participant('me/photo', alex.token)).statusCode).toBe(401)
+  await events.closeEvent(event.id)
+  expect((await participant('me/photo', rotated.token)).statusCode).toBe(401)
+})

@@ -81,6 +81,31 @@
   color: #30304a;
   overflow-wrap: anywhere;
 }
+.profile {
+  display: grid;
+  grid-template-columns: clamp(70px, 20vw, 108px) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(9px, 3vw, 16px);
+  text-align: left;
+  p {
+    margin: 3px 0;
+    overflow-wrap: anywhere;
+  }
+  h2 {
+    margin: 3px 0;
+  }
+}
+.profileLabel {
+  font-size: 0.73rem;
+  font-weight: bold;
+  color: #30304a;
+}
+.divider {
+  border: 0;
+  border-top: 1px solid #808080;
+  border-bottom: 1px solid #fff;
+  margin: 12px 0;
+}
 .giftButton {
   display: grid;
   gap: 2px;

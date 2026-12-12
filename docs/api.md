@@ -35,6 +35,8 @@ Endpoints without a documented body accept an empty request. Membership changes 
 
 ## Photographs
 
+- `GET /api/participant/me/photo` returns the bearer participant’s own photograph as private WebP, including before reveal. Unknown or closed-event invitations return 401, and a missing photo returns 404. The route accepts no participant ID.
+
 - `PUT /api/admin/events/:id/participants/:participantId/photo` uploads or replaces a photograph. Send one multipart file field named `photo`. A successful upload returns 204.
 - `DELETE /api/admin/events/:id/participants/:participantId/photo` removes the reference and returns 204.
 - `GET /api/participant/recipient-photo` returns the authenticated participant’s revealed recipient photograph as `image/webp` with `X-Content-Type-Options: nosniff`. It accepts no recipient ID. It returns 409 before reveal and 404 when no photograph is available.

@@ -77,6 +77,7 @@ export function createEventService(db: PrismaClient) {
         eventId: string
         name: string
         firstRevealedAt: Date | null
+        photoKey: string | null
       },
       status: EventStatus,
     ) => Promise<T>,
@@ -92,7 +93,13 @@ export function createEventService(db: PrismaClient) {
       const event = await lockEvent(tx, invitation.eventId)
       const participant = await tx.participant.findUnique({
         where: { invitationTokenHash },
-        select: { id: true, eventId: true, name: true, firstRevealedAt: true },
+        select: {
+          id: true,
+          eventId: true,
+          name: true,
+          firstRevealedAt: true,
+          photoKey: true,
+        },
       })
       if (
         !participant ||
@@ -172,6 +179,12 @@ export function createEventService(db: PrismaClient) {
       return withInvitation(token, (tx, participant) =>
         countReveals(tx, participant.eventId),
       )
+    },
+
+    readOwnPhoto<T>(token: string, read: (key: string) => Promise<T>) {
+      return withInvitation(token, async (_tx, participant) => {
+        if (participant.photoKey) return read(participant.photoKey)
+      })
     },
 
     readRecipientPhoto<T>(token: string, read: (key: string) => Promise<T>) {

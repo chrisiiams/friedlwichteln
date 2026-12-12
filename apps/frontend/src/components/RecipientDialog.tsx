@@ -1,57 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
-import {
-  unavailable,
-  type ParticipantClient,
-  type Reveal,
-} from '../services/participant'
-import { PixelPerson } from './PixelArt'
+import { useEffect, useRef } from 'react'
+import type { ParticipantClient, Reveal } from '../services/participant'
+import { ProtectedPhoto } from './ProtectedPhoto'
 import { RetroButton } from './Retro'
 import styles from './Retro.module.scss'
-
-function RecipientPhoto({
-  client,
-  onInvalid,
-}: {
-  client: ParticipantClient
-  onInvalid: () => void
-}) {
-  const [url, setUrl] = useState<string>()
-  useEffect(() => {
-    const controller = new AbortController()
-    let objectUrl: string | undefined
-    void client
-      .photo(AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]))
-      .then((blob) => {
-        if (controller.signal.aborted) return
-        objectUrl = URL.createObjectURL(blob)
-        setUrl(objectUrl)
-      })
-      .catch((error: unknown) => {
-        if (!controller.signal.aborted && unavailable(error)) onInvalid()
-      })
-    return () => {
-      controller.abort()
-      if (objectUrl) URL.revokeObjectURL(objectUrl)
-    }
-  }, [client, onInvalid])
-
-  return (
-    <div className={styles.photo}>
-      {url ? (
-        <img
-          src={url}
-          alt="Foto der beschenkten Person"
-          onError={() => {
-            URL.revokeObjectURL(url)
-            setUrl(undefined)
-          }}
-        />
-      ) : (
-        <PixelPerson />
-      )}
-    </div>
-  )
-}
 
 export function RecipientDialog({
   client,
@@ -83,7 +34,11 @@ export function RecipientDialog({
       </header>
       <div className={styles.dialogContent}>
         <p>Du bewichtelst dieses Jahr:</p>
-        <RecipientPhoto client={client} onInvalid={onInvalid} />
+        <ProtectedPhoto
+          load={client.photo}
+          onInvalid={onInvalid}
+          alt="Foto der beschenkten Person"
+        />
         <strong id="recipient-name">{reveal.recipientName}</strong>
         <p>Viel Spaß bei der Schrottsuche!</p>
         <form method="dialog">

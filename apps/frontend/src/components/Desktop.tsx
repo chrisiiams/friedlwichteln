@@ -11,6 +11,7 @@ import type { useSound } from '../services/sound'
 import { delay, reducedMotion } from '../services/timing'
 import { PixelGift, PixelTree } from './PixelArt'
 import { RecipientDialog } from './RecipientDialog'
+import { ProtectedPhoto } from './ProtectedPhoto'
 import { RetroButton, RetroWindow, SegmentedProgress } from './Retro'
 import styles from './Desktop.module.scss'
 
@@ -228,13 +229,32 @@ export function Desktop({
             >
               <div className={styles.windowContent}>
                 <p className={styles.event}>{participant.eventName}</p>
-                <h2>Frohes Wichteln, {participant.participantName}!</h2>
+                <section
+                  className={styles.profile}
+                  aria-labelledby="participant-profile-title"
+                >
+                  <ProtectedPhoto
+                    load={client.ownPhoto}
+                    onInvalid={onInvalid}
+                    alt="Eigenes Profilfoto"
+                    compact
+                  />
+                  <div>
+                    <p className={styles.profileLabel}>ANGEMELDETER BENUTZER</p>
+                    <h2 id="participant-profile-title">
+                      {participant.participantName}
+                    </h2>
+                    <p>Willkommen beim Friedlwichteln!</p>
+                    <p>Status: Angemeldet</p>
+                  </div>
+                </section>
+                <hr className={styles.divider} />
                 <p>
                   {participant.eventStatus === 'DRAFT'
                     ? 'Die Auslosung hat noch nicht stattgefunden.'
                     : participant.hasRevealed
                       ? 'Dein Los wurde bereits geöffnet.'
-                      : 'Dein Los ist bereit.'}
+                      : 'Wen wirst du dieses Jahr bewichteln?'}
                 </p>
                 <RetroButton
                   className={styles.giftButton}
@@ -251,8 +271,8 @@ export function Desktop({
                     {pending
                       ? 'Los wird geöffnet …'
                       : participant.hasRevealed
-                        ? 'Los erneut ansehen'
-                        : 'Geschenk öffnen'}
+                        ? 'Ergebnis anzeigen'
+                        : 'Jetzt ziehen'}
                   </span>
                 </RetroButton>
                 {participant.eventStatus === 'DRAFT' || error ? (

@@ -83,7 +83,8 @@
     margin-top: 9px;
   }
 }
-.photo {
+.photo,
+.profilePhoto {
   @include retro.sunken;
   width: min(100%, 236px);
   height: min(208px, 33dvh);
@@ -97,5 +98,13 @@
     height: 100%;
     min-height: 0;
     object-fit: contain;
+  }
+}
+.profilePhoto {
+  width: 100%;
+  height: clamp(70px, 17vw, 94px);
+  margin: 0;
+  svg {
+    max-width: 100%;
   }
 }

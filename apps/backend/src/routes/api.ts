@@ -119,22 +119,30 @@ export function registerApi(app: FastifyInstance, options: ApiOptions) {
           firstRevealedAt: result.firstRevealedAt.toISOString(),
         })
       })
-      participant.get('/recipient-photo', async (request, reply) => {
-        const data = await events.readRecipientPhoto(
-          invitation(request),
-          photos.read,
-        )
+      function sendPhoto(reply: FastifyReply, data: Buffer | undefined) {
         if (!data)
           throw new ApiError(
             404,
             'PHOTO_NOT_FOUND',
-            'No recipient photograph is available',
+            'No photograph is available',
           )
         return reply
           .type(photoContentType)
           .header('X-Content-Type-Options', 'nosniff')
           .send(data)
-      })
+      }
+      participant.get('/me/photo', async (request, reply) =>
+        sendPhoto(
+          reply,
+          await events.readOwnPhoto(invitation(request), photos.read),
+        ),
+      )
+      participant.get('/recipient-photo', async (request, reply) =>
+        sendPhoto(
+          reply,
+          await events.readRecipientPhoto(invitation(request), photos.read),
+        ),
+      )
     },
     { prefix: '/api/participant' },
   )
